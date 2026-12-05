@@ -10,10 +10,12 @@ func TestNextWeeklyRenewal_RepeatedMidnight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Havana stays on -04 in Nov (no fall-back in current IANA tzdata).
+	// A -05:00 input is still a valid absolute instant → next local Sunday.
 	for _, tt := range []struct{ expiry, want string }{
 		{"2026-10-25T00:00:00-04:00", "2026-11-01T00:00:00-04:00"},
-		{"2026-11-01T00:00:00-04:00", "2026-11-08T00:00:00-05:00"},
-		{"2026-11-01T00:00:00-05:00", "2026-11-08T00:00:00-05:00"},
+		{"2026-11-01T00:00:00-04:00", "2026-11-08T00:00:00-04:00"},
+		{"2026-11-01T00:00:00-05:00", "2026-11-08T00:00:00-04:00"},
 	} {
 		from, err := time.Parse(time.RFC3339, tt.expiry)
 		if err != nil {
