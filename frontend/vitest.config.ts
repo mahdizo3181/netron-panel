@@ -50,7 +50,12 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({}),
+            // PLAYWRIGHT_CHROME_CHANNEL=chrome → host Google Chrome (no download).
+            provider: playwright({
+              launchOptions: process.env.PLAYWRIGHT_CHROME_CHANNEL
+                ? { channel: process.env.PLAYWRIGHT_CHROME_CHANNEL }
+                : {},
+            }),
             instances: [{ browser: 'chromium' }],
           },
         },
