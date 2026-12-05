@@ -723,7 +723,8 @@ describe('VLESS fallback safety', () => {
       ),
     );
     expect(screen.getByDisplayValue('8080')).toBeTruthy();
-    expect(post).not.toHaveBeenCalled();
+    // Mount reads defaultSettings for the usage multiplier; that is not a save.
+    expect(inboundSaves()).toEqual([]);
   });
 
   it('removes legacy managed rules before saving active decryption', async () => {
@@ -746,20 +747,17 @@ describe('VLESS fallback safety', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     fireEvent.click(primaryButton());
     await waitFor(() =>
-      expect(post.mock.calls.map(([url]) => url)).toEqual([
+      expect(inboundSaves().map(([url]) => url)).toEqual([
         '/panel/api/inbounds/42/fallbacks',
         '/panel/api/inbounds/update/42',
       ]),
     );
-    expect(post.mock.calls[0][1]).toEqual({ fallbacks: [] });
+    expect(inboundSaves()[0][1]).toEqual({ fallbacks: [] });
   });
 
   it('keeps the draft open when saving fallback rules fails', async () => {
     messageError.mockClear();
     const post = vi.mocked(HttpUtil.post);
-    post
-      .mockResolvedValueOnce({ success: true, msg: '', obj: { id: 42 } })
-      .mockResolvedValueOnce({ success: false, msg: 'save failed', obj: null });
     const onClose = vi.fn();
     const onSaved = vi.fn();
     const inbound = cloneLikeVlessInbound('example.com:443');
@@ -775,6 +773,10 @@ describe('VLESS fallback safety', () => {
       />,
     );
     await act(async () => {});
+    // Sequence the saves only. The mount-time defaultSettings read must not take the failure.
+    post
+      .mockResolvedValueOnce({ success: true, msg: '', obj: { id: 42 } })
+      .mockResolvedValueOnce({ success: false, msg: 'save failed', obj: null });
     fireEvent.click(screen.getByRole('tab', { name: 'Protocol' }));
     fireEvent.click(screen.getByRole('button', { name: /Add fallback$/i }));
     fireEvent.change(screen.getByLabelText('Dest'), { target: { value: '8080' } });
