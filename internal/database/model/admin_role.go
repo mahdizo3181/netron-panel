@@ -71,11 +71,11 @@ func ownerPermissions() map[string]any {
 			"delete": "all",
 		},
 		"admins": map[string]any{
-			"read":         true,
-			"create":       true,
-			"update":       true,
-			"delete":       true,
-			"reset_usage":  true,
+			"read":        true,
+			"create":      true,
+			"update":      true,
+			"delete":      true,
+			"reset_usage": true,
 		},
 	}
 }
@@ -89,11 +89,11 @@ func administratorPermissions() map[string]any {
 			"delete": map[string]any{"scope": 1},
 		},
 		"admins": map[string]any{
-			"read":         true,
-			"create":       true,
-			"update":       true,
-			"delete":       true,
-			"reset_usage":  true,
+			"read":        true,
+			"create":      true,
+			"update":      true,
+			"delete":      true,
+			"reset_usage": true,
 		},
 	}
 }

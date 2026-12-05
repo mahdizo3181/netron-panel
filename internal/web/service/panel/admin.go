@@ -79,7 +79,7 @@ func parseAdminOverridesJSON(raw string) map[string]any {
 }
 
 func marshalPermissionOverrides(overrides map[string]any) (string, error) {
-	if overrides == nil || len(overrides) == 0 {
+	if len(overrides) == 0 {
 		return "", nil
 	}
 	b, err := json.Marshal(overrides)

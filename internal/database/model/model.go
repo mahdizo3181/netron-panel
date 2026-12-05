@@ -1035,9 +1035,9 @@ type ClientRecord struct {
 	UpdatedAt         int64          `json:"updatedAt" gorm:"autoUpdateTime:milli"`
 	// Owned solely by the node-snapshot sweep, which soft-orphans instead of
 	// deleting; orphans from any other cause stay at zero and are never reaped.
-	SyncOrphanedAt int64 `json:"-" gorm:"column:sync_orphaned_at;default:0"`
-	OwnerAdminId           int `json:"ownerAdminId" gorm:"column:owner_admin_id;index;default:0"`
-	DisabledByOwnerAdminId int `json:"disabledByOwnerAdminId" gorm:"column:disabled_by_owner_admin_id;index;default:0"`
+	SyncOrphanedAt         int64 `json:"-" gorm:"column:sync_orphaned_at;default:0"`
+	OwnerAdminId           int   `json:"ownerAdminId" gorm:"column:owner_admin_id;index;default:0"`
+	DisabledByOwnerAdminId int   `json:"disabledByOwnerAdminId" gorm:"column:disabled_by_owner_admin_id;index;default:0"`
 }
 
 func (ClientRecord) TableName() string { return "clients" }

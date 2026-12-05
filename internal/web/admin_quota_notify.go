@@ -33,8 +33,5 @@ func (s *Server) sendAdminQuotaTelegramNotice(_ int, chatID int64, kind string, 
 		key = "tgbot.messages.adminQuotaWarn80"
 	}
 	msg := "⚠️ " + s.tgbotService.I18nBot(key, params...)
-	if s.tgbotService.SendMsgToTgbot(chatID, msg) <= 0 {
-		return false
-	}
-	return true
+	return s.tgbotService.SendMsgToTgbot(chatID, msg) > 0
 }
