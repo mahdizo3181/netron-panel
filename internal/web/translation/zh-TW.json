@@ -139,7 +139,8 @@
         "emptyUsername": "請輸入使用者名稱",
         "emptyPassword": "請輸入密碼",
         "wrongUsernameOrPassword": "用戶名、密碼或雙重驗證碼無效。",
-        "successLogin": "您已成功登入您的帳戶。"
+        "successLogin": "您已成功登入您的帳戶。",
+        "twoFactorRequired": "請輸入此帳戶的兩步驟驗證碼。"
       }
     },
     "index": {
@@ -1470,7 +1471,7 @@
         "admin": "管理員憑證",
         "twoFactor": "雙重驗證",
         "twoFactorEnable": "啟用 2FA",
-        "twoFactorEnableDesc": "增加額外的驗證層以提高安全性。",
+        "twoFactorEnableDesc": "僅為你自己的登入增加驗證器步驟，不影響其他管理員。",
         "twoFactorModalSetTitle": "啟用雙重認證",
         "twoFactorModalDeleteTitle": "停用雙重認證",
         "twoFactorModalSteps": "要設定雙重認證，請執行以下步驟：",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "重設兩步驟驗證",
+      "resetTwoFactorConfirmTitle": "重設 {name} 的兩步驟驗證？",
+      "resetTwoFactorConfirmContent": "在他們再次啟用兩步驟驗證之前，可以不使用驗證器登入。",
+      "twoFactorOn": "開",
+      "twoFactorOff": "關",
+      "quotaUnlimitedHint": "你的帳戶沒有流量上限；下方用量僅供參考。"
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

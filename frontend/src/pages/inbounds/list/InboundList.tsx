@@ -29,6 +29,7 @@ import {
 
 import { HttpUtil } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
+import { useCurrentAdmin } from '@/hooks/useCurrentAdmin';
 
 import { buildRowActionsMenu } from './RowActions';
 import { useInboundColumns } from './useInboundColumns';
@@ -66,6 +67,8 @@ export default function InboundList({
   onBulkDelete,
 }: InboundListProps) {
   const { t } = useTranslation();
+  const { hasPermission, isOwner } = useCurrentAdmin();
+  const canCreateInbound = isOwner || hasPermission('inbounds', 'create');
   const [statsRecord, setStatsRecord] = useState<DBInboundRecord | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
   // Node filter (#4997): 'all' shows everything, 0 is the local-panel
@@ -222,14 +225,16 @@ export default function InboundList({
       hoverable
       title={
         <Space>
-          <Button
-            type="primary"
-            onClick={onAddInbound}
-            icon={<PlusOutlined aria-hidden />}
-            aria-label={t('pages.inbounds.addInbound')}
-          >
-            {!isMobile && t('pages.inbounds.addInbound')}
-          </Button>
+          {canCreateInbound && (
+            <Button
+              type="primary"
+              onClick={onAddInbound}
+              icon={<PlusOutlined aria-hidden />}
+              aria-label={t('pages.inbounds.addInbound')}
+            >
+              {!isMobile && t('pages.inbounds.addInbound')}
+            </Button>
+          )}
           <Dropdown trigger={['click']} menu={generalActionsMenu}>
             <Button
               type="primary"

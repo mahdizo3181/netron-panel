@@ -139,7 +139,8 @@
         "emptyUsername": "Vui lòng nhập tên người dùng.",
         "emptyPassword": "Vui lòng nhập mật khẩu.",
         "wrongUsernameOrPassword": "Tên người dùng, mật khẩu hoặc mã xác thực hai yếu tố không hợp lệ.",
-        "successLogin": "Bạn đã đăng nhập vào tài khoản thành công."
+        "successLogin": "Bạn đã đăng nhập vào tài khoản thành công.",
+        "twoFactorRequired": "Nhập mã xác thực hai bước cho tài khoản này."
       }
     },
     "index": {
@@ -1470,7 +1471,7 @@
         "admin": "Thông tin đăng nhập quản trị viên",
         "twoFactor": "Xác thực hai yếu tố",
         "twoFactorEnable": "Bật 2FA",
-        "twoFactorEnableDesc": "Thêm một lớp bảo mật bổ sung để tăng cường an toàn.",
+        "twoFactorEnableDesc": "Chỉ thêm bước xác thực cho chính tài khoản của bạn. Không ảnh hưởng quản trị viên khác.",
         "twoFactorModalSetTitle": "Bật xác thực hai yếu tố",
         "twoFactorModalDeleteTitle": "Tắt xác thực hai yếu tố",
         "twoFactorModalSteps": "Để thiết lập xác thực hai yếu tố, hãy thực hiện các bước sau:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "Đặt lại 2FA",
+      "resetTwoFactorConfirmTitle": "Đặt lại 2FA cho {name}?",
+      "resetTwoFactorConfirmContent": "Họ có thể đăng nhập không cần ứng dụng xác thực cho đến khi bật lại 2FA.",
+      "twoFactorOn": "Bật",
+      "twoFactorOff": "Tắt",
+      "quotaUnlimitedHint": "Tài khoản của bạn không có hạn mức dung lượng; số bên dưới chỉ mang tính tham khảo."
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

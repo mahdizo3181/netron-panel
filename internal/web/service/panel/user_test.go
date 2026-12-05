@@ -1,8 +1,12 @@
 package panel
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/xlzd/gotp"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
@@ -65,5 +69,141 @@ func TestUpdateFirstUserSetsOwnerRoleWhenUnset(t *testing.T) {
 	}
 	if !role.OwnerRole {
 		t.Fatalf("role_id = %d (%q), want owner role", user.RoleId, role.Slug)
+	}
+}
+
+func hashPassword(t *testing.T, password string) string {
+	t.Helper()
+	h, err := crypto.HashPasswordAsBcrypt(password)
+	if err != nil {
+		t.Fatalf("hash: %v", err)
+	}
+	return h
+}
+
+func roleIDBySlug(t *testing.T, slug string) int {
+	t.Helper()
+	var role model.AdminRole
+	if err := database.GetDB().Where("slug = ?", slug).First(&role).Error; err != nil {
+		t.Fatalf("load role %q: %v", slug, err)
+	}
+	return role.Id
+}
+
+// Owner 2FA must not force an operator who never enrolled to enter a code.
+func TestCheckUserPerUserTwoFactor(t *testing.T) {
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	db := database.GetDB()
+	if err := db.Where("1 = 1").Delete(&model.User{}).Error; err != nil {
+		t.Fatalf("clear users: %v", err)
+	}
+
+	ownerSecret := gotp.RandomSecret(16)
+	owner := &model.User{
+		Username:        "owner",
+		Password:        hashPassword(t, "owner-pass"),
+		RoleId:          roleIDBySlug(t, model.AdminRoleSlugOwner),
+		Status:          model.AdminStatusActive,
+		TwoFactorEnable: true,
+		TwoFactorToken:  ownerSecret,
+	}
+	operator := &model.User{
+		Username: "reseller",
+		Password: hashPassword(t, "reseller-pass"),
+		RoleId:   roleIDBySlug(t, model.AdminRoleSlugOperator),
+		Status:   model.AdminStatusActive,
+	}
+	if err := db.Create(owner).Error; err != nil {
+		t.Fatalf("create owner: %v", err)
+	}
+	if err := db.Create(operator).Error; err != nil {
+		t.Fatalf("create operator: %v", err)
+	}
+
+	svc := &UserService{}
+
+	if _, err := svc.CheckUser("reseller", "reseller-pass", ""); err != nil {
+		t.Fatalf("operator without 2FA: %v", err)
+	}
+
+	if _, err := svc.CheckUser("owner", "owner-pass", ""); !errors.Is(err, ErrNeedTwoFactor) {
+		t.Fatalf("owner without code: err=%v, want ErrNeedTwoFactor", err)
+	}
+
+	code := gotp.NewDefaultTOTP(ownerSecret).Now()
+	if _, err := svc.CheckUser("owner", "owner-pass", code); err != nil {
+		t.Fatalf("owner with valid code: %v", err)
+	}
+
+	if _, err := svc.CheckUser("owner", "owner-pass", "000000"); !errors.Is(err, ErrInvalidTwoFactor) {
+		t.Fatalf("owner with bad code: err=%v, want ErrInvalidTwoFactor", err)
+	}
+
+	resellerSecret := gotp.RandomSecret(16)
+	if err := db.Model(operator).Updates(map[string]any{
+		"two_factor_enable": true,
+		"two_factor_token":  resellerSecret,
+	}).Error; err != nil {
+		t.Fatalf("enable operator 2FA: %v", err)
+	}
+	ownerCode := gotp.NewDefaultTOTP(ownerSecret).AtTime(time.Now())
+	if _, err := svc.CheckUser("reseller", "reseller-pass", ownerCode); !errors.Is(err, ErrInvalidTwoFactor) {
+		t.Fatalf("operator must reject owner code: err=%v", err)
+	}
+	resellerCode := gotp.NewDefaultTOTP(resellerSecret).Now()
+	if _, err := svc.CheckUser("reseller", "reseller-pass", resellerCode); err != nil {
+		t.Fatalf("operator with own code: %v", err)
+	}
+}
+
+func TestEnableDisableResetTwoFactor(t *testing.T) {
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	db := database.GetDB()
+	if err := db.Where("1 = 1").Delete(&model.User{}).Error; err != nil {
+		t.Fatalf("clear users: %v", err)
+	}
+	user := &model.User{
+		Username: "solo",
+		Password: hashPassword(t, "solo-pass"),
+		RoleId:   roleIDBySlug(t, model.AdminRoleSlugOwner),
+		Status:   model.AdminStatusActive,
+	}
+	if err := db.Create(user).Error; err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	svc := &UserService{}
+	secret := gotp.RandomSecret(16)
+	if err := svc.EnableTwoFactor(user.Id, secret, "000000"); !errors.Is(err, ErrInvalidTwoFactor) {
+		t.Fatalf("enable with bad code: %v", err)
+	}
+	code := gotp.NewDefaultTOTP(secret).Now()
+	if err := svc.EnableTwoFactor(user.Id, secret, code); err != nil {
+		t.Fatalf("enable: %v", err)
+	}
+	var loaded model.User
+	if err := db.First(&loaded, user.Id).Error; err != nil || !loaded.TwoFactorEnable || loaded.TwoFactorToken != secret {
+		t.Fatalf("after enable: %#v err=%v", loaded, err)
+	}
+
+	if err := svc.DisableTwoFactor(user.Id, "000000"); !errors.Is(err, ErrInvalidTwoFactor) {
+		t.Fatalf("disable with bad code: %v", err)
+	}
+	code = gotp.NewDefaultTOTP(secret).Now()
+	if err := svc.DisableTwoFactor(user.Id, code); err != nil {
+		t.Fatalf("disable: %v", err)
+	}
+	if err := db.First(&loaded, user.Id).Error; err != nil || loaded.TwoFactorEnable || loaded.TwoFactorToken != "" {
+		t.Fatalf("after disable: %#v err=%v", loaded, err)
+	}
+
+	if err := svc.EnableTwoFactor(user.Id, secret, gotp.NewDefaultTOTP(secret).Now()); err != nil {
+		t.Fatalf("re-enable: %v", err)
+	}
+	if err := svc.ResetTwoFactor(user.Id); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	if err := db.First(&loaded, user.Id).Error; err != nil || loaded.TwoFactorEnable || loaded.TwoFactorToken != "" {
+		t.Fatalf("after reset: %#v err=%v", loaded, err)
 	}
 }

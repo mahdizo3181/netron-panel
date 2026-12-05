@@ -136,6 +136,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "twoFactorEnable": {
+        "example": false,
+        "type": "boolean"
+      },
       "usedBytes": {
         "example": 0,
         "format": "int64",
@@ -159,6 +163,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "supportUrl",
       "telegramId",
       "totalUsers",
+      "twoFactorEnable",
       "usedBytes",
       "username"
     ],
@@ -5268,6 +5273,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "telegramId": {
         "type": "string"
       },
+      "twoFactorEnable": {
+        "example": false,
+        "type": "boolean"
+      },
       "usedBytes": {
         "format": "int64",
         "type": "integer"
@@ -5287,6 +5296,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subscriptionDomain",
       "supportUrl",
       "telegramId",
+      "twoFactorEnable",
       "usedBytes",
       "username"
     ],

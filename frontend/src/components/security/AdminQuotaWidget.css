@@ -1,0 +1,32 @@
+.admin-quota-widget {
+  margin: 8px 12px 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+}
+
+.admin-quota-widget.collapsed {
+  margin: 8px auto 4px;
+  padding: 6px;
+  width: fit-content;
+  background: transparent;
+  border: none;
+}
+
+.admin-quota-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.admin-quota-values {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-quota-unlimited-hint {
+  font-size: 12px;
+}

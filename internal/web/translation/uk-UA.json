@@ -139,7 +139,8 @@
         "emptyUsername": "Потрібне ім'я користувача",
         "emptyPassword": "Потрібен пароль",
         "wrongUsernameOrPassword": "Невірне ім’я користувача, пароль або код двофакторної аутентифікації.",
-        "successLogin": "Ви успішно увійшли до свого облікового запису."
+        "successLogin": "Ви успішно увійшли до свого облікового запису.",
+        "twoFactorRequired": "Введіть код двофакторної автентифікації для цього облікового запису."
       }
     },
     "index": {
@@ -1470,7 +1471,7 @@
         "admin": "Облікові дані адміністратора",
         "twoFactor": "Двофакторна аутентифікація",
         "twoFactorEnable": "Увімкнути 2FA",
-        "twoFactorEnableDesc": "Додає додатковий рівень аутентифікації для підвищення безпеки.",
+        "twoFactorEnableDesc": "Додає крок автентифікатора лише для вашого входу. Інших адміністраторів не стосується.",
         "twoFactorModalSetTitle": "Увімкнути двофакторну аутентифікацію",
         "twoFactorModalDeleteTitle": "Вимкнути двофакторну аутентифікацію",
         "twoFactorModalSteps": "Щоб налаштувати двофакторну аутентифікацію, виконайте кілька кроків:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "Скинути 2FA",
+      "resetTwoFactorConfirmTitle": "Скинути 2FA для {name}?",
+      "resetTwoFactorConfirmContent": "Вони зможуть входити без автентифікатора, доки знову не увімкнуть 2FA.",
+      "twoFactorOn": "Увімк",
+      "twoFactorOff": "Вимк",
+      "quotaUnlimitedHint": "Для облікового запису немає ліміту трафіку; нижче — поточне споживання."
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

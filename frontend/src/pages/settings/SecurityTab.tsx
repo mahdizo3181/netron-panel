@@ -15,10 +15,12 @@ import {
   message,
 } from 'antd';
 import { ApiOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
-import { ClipboardManager, HttpUtil, IntlUtil, RandomUtil } from '@/utils';
+import { ClipboardManager, HttpUtil, IntlUtil } from '@/utils';
 import type { AllSetting } from '@/models/setting';
 import { SettingListItem } from '@/components/ui';
+import AccountTwoFactorSwitch from '@/components/security/AccountTwoFactorSwitch';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useCurrentAdmin } from '@/hooks/useCurrentAdmin';
 import { catTabLabel } from './catTabLabel';
 import TwoFactorModal from './TwoFactorModal';
 import './SecurityTab.css';
@@ -72,10 +74,12 @@ const TFA_INITIAL: TfaState = {
   onConfirm: () => {},
 };
 
-export default function SecurityTab({ allSetting, updateSetting, saveSetting }: SecurityTabProps) {
+export default function SecurityTab(_props: SecurityTabProps) {
   const { t } = useTranslation();
   const uid = useId();
   const { isMobile } = useMediaQuery();
+  const { admin, refetch: refetchAdmin } = useCurrentAdmin();
+  const accountTwoFactor = !!admin?.twoFactorEnable;
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
 
@@ -132,7 +136,7 @@ export default function SecurityTab({ allSetting, updateSetting, saveSetting }: 
   );
 
   function onUpdateUserClick() {
-    if (allSetting.twoFactorEnable) {
+    if (accountTwoFactor) {
       openTfa({
         title: t('pages.settings.security.twoFactorModalChangeCredentialsTitle'),
         description: t('pages.settings.security.twoFactorModalChangeCredentialsStep'),
@@ -259,47 +263,6 @@ export default function SecurityTab({ allSetting, updateSetting, saveSetting }: 
     },
   };
 
-  function toggleTwoFactor() {
-    if (!allSetting.twoFactorEnable) {
-      const newToken = RandomUtil.randomBase32String();
-      openTfa({
-        title: t('pages.settings.security.twoFactorModalSetTitle'),
-        description: '',
-        token: newToken,
-        type: 'set',
-        onConfirm: (ok: boolean) => {
-          if (ok) {
-            messageApi.success(t('pages.settings.security.twoFactorModalSetSuccess'));
-            updateSetting({ twoFactorToken: newToken, twoFactorEnable: true });
-          } else {
-            updateSetting({ twoFactorEnable: false });
-          }
-        },
-      });
-    } else {
-      openTfa({
-        title: t('pages.settings.security.twoFactorModalDeleteTitle'),
-        description: t('pages.settings.security.twoFactorModalRemoveStep'),
-        token: '',
-        type: 'confirm',
-        onConfirm: async (ok: boolean, code?: string) => {
-          if (!ok) return;
-          const next = {
-            ...allSetting,
-            twoFactorEnable: false,
-            twoFactorToken: '',
-            twoFactorCode: code || '',
-          };
-          const msg = (await saveSetting(next)) as ApiMsg;
-          if (msg?.success) {
-            messageApi.success(t('pages.settings.security.twoFactorModalDeleteSuccess'));
-            updateSetting({ twoFactorEnable: false, twoFactorToken: '', hasTwoFactorToken: false });
-          }
-        },
-      });
-    }
-  }
-
   return (
     <>
       {messageContextHolder}
@@ -366,7 +329,12 @@ export default function SecurityTab({ allSetting, updateSetting, saveSetting }: 
                 title={t('pages.settings.security.twoFactorEnable')}
                 description={t('pages.settings.security.twoFactorEnableDesc')}
               >
-                <Switch checked={allSetting.twoFactorEnable} onClick={toggleTwoFactor} />
+                <AccountTwoFactorSwitch
+                  enabled={accountTwoFactor}
+                  onChanged={() => {
+                    void refetchAdmin();
+                  }}
+                />
               </SettingListItem>
             ),
           },

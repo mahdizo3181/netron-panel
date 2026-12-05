@@ -139,7 +139,8 @@
         "emptyUsername": "اسم المستخدم مطلوب",
         "emptyPassword": "الباسورد مطلوب",
         "wrongUsernameOrPassword": "اسم المستخدم أو كلمة المرور أو كود المصادقة الثنائية غير صحيح.",
-        "successLogin": "لقد تم تسجيل الدخول إلى حسابك بنجاح."
+        "successLogin": "لقد تم تسجيل الدخول إلى حسابك بنجاح.",
+        "twoFactorRequired": "أدخل رمز المصادقة الثنائية لهذا الحساب."
       }
     },
     "index": {
@@ -1470,7 +1471,7 @@
         "admin": "بيانات الأدمن",
         "twoFactor": "المصادقة الثنائية",
         "twoFactorEnable": "تفعيل المصادقة الثنائية",
-        "twoFactorEnableDesc": "يضيف طبقة إضافية من المصادقة لتعزيز الأمان.",
+        "twoFactorEnableDesc": "يضيف خطوة مصادقة لحسابك فقط. لا يؤثر على المشرفين الآخرين.",
         "twoFactorModalSetTitle": "تفعيل المصادقة الثنائية",
         "twoFactorModalDeleteTitle": "تعطيل المصادقة الثنائية",
         "twoFactorModalSteps": "لإعداد المصادقة الثنائية، قم ببعض الخطوات:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "إعادة تعيين 2FA",
+      "resetTwoFactorConfirmTitle": "إعادة تعيين 2FA لـ {name}؟",
+      "resetTwoFactorConfirmContent": "يمكنهم تسجيل الدخول دون مصادقة حتى يعيدوا تفعيل 2FA.",
+      "twoFactorOn": "مفعّل",
+      "twoFactorOff": "معطّل",
+      "quotaUnlimitedHint": "لا يوجد حد لحجم حسابك؛ الرقم أدناه للاطلاع فقط."
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

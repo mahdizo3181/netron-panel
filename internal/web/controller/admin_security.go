@@ -71,6 +71,20 @@ func requireAdminPermission(section string, permission string) gin.HandlerFunc {
 	}
 }
 
+// requireSessionAdminPermission is for routes that also accept API bearer/mTLS
+// (node sync). Token scope already authorized those callers; browser sessions
+// still need the named role permission (owner bypasses).
+func requireSessionAdminPermission(section string, permission string) gin.HandlerFunc {
+	inner := requireAdminPermission(section, permission)
+	return func(c *gin.Context) {
+		if c.GetBool("api_authed") {
+			c.Next()
+			return
+		}
+		inner(c)
+	}
+}
+
 func roleAllowsPermission(role *model.AdminRole, section string, permission string) bool {
 	if role == nil {
 		return false

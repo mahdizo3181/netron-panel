@@ -37,7 +37,7 @@ export default function TwoFactorModal({
     if (!open || !token) return null;
     return new OTPAuth.TOTP({
       issuer: '3x-ui',
-      label: 'Administrator',
+      label: 'Panel',
       algorithm: 'SHA1',
       digits: 6,
       period: 30,
@@ -72,7 +72,7 @@ export default function TwoFactorModal({
     }
     if (!totp) return;
     if (totp.generate() === codeOk.data) {
-      close(true);
+      close(true, codeOk.data);
     } else {
       messageApi.error(t('pages.settings.security.twoFactorModalError'));
     }

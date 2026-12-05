@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, CSSProperties } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Drawer, Layout, Menu, Tooltip } from 'antd';
+import { Drawer, Layout, Menu, Modal, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   ApartmentOutlined,
@@ -35,6 +35,9 @@ import { pauseAnimationsUntilLeave, useTheme } from '@/hooks/useTheme';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import { useCurrentAdmin } from '@/hooks/useCurrentAdmin';
+import AccountTwoFactorSwitch from '@/components/security/AccountTwoFactorSwitch';
+import AdminQuotaWidget from '@/components/security/AdminQuotaWidget';
+import { SettingListItem } from '@/components/ui';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
 import './AppSidebar.css';
 
@@ -45,6 +48,7 @@ const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? 'âŒ
 const DOCS_URL = 'https://docs.sanaei.dev/';
 const REPO_URL = 'https://github.com/MHSanaei/3x-ui';
 const LOGOUT_KEY = '__logout__';
+const TWO_FACTOR_KEY = '__two_factor__';
 const RAIL_WIDTH = 72;
 const SIDER_WIDTH = 220;
 const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
@@ -154,7 +158,7 @@ export default function AppSidebar() {
   const navigate = useNavigate();
   const { pathname, hash } = useLocation();
   const { allSetting } = useAllSettings();
-  const { canAccessPanelRoute, hasPermission, isOwner } = useCurrentAdmin();
+  const { admin, canAccessPanelRoute, hasPermission, isOwner } = useCurrentAdmin();
   const showSubFormats = !!(allSetting.subJsonEnable || allSetting.subClashEnable);
   const showSubBalancers = !!allSetting.subJsonEnable;
   const showSettingsNav = isOwner || hasPermission('settings', 'read_general');
@@ -162,6 +166,7 @@ export default function AppSidebar() {
   const [hovered, setHovered] = useState(() => hoveredAcrossRemounts);
   const [pinned, setPinned] = useState(readSidebarPinned);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [twoFactorOpen, setTwoFactorOpen] = useState(false);
   const railCollapsed = !hovered && !pinned;
   const railStyle = useMemo(
     () => ({ '--sider-rail': `${pinned ? SIDER_WIDTH : RAIL_WIDTH}px` }) as CSSProperties,
@@ -198,13 +203,28 @@ export default function AppSidebar() {
         icon: route.icon,
         title: t(route.titleKey),
       })),
+      ...(!showSettingsNav
+        ? [
+            {
+              key: TWO_FACTOR_KEY,
+              icon: SafetyOutlined,
+              title: t('pages.settings.security.twoFactor'),
+            },
+          ]
+        : []),
       { key: LOGOUT_KEY, icon: LogoutOutlined, title: t('logout') },
     ],
-    [canAccessPanelRoute, t],
+    [canAccessPanelRoute, showSettingsNav, t],
   );
 
-  const navItems = useMemo(() => tabs.filter((tab) => tab.key !== LOGOUT_KEY), [tabs]);
-  const utilItems = useMemo(() => tabs.filter((tab) => tab.key === LOGOUT_KEY), [tabs]);
+  const navItems = useMemo(
+    () => tabs.filter((tab) => tab.key !== LOGOUT_KEY && tab.key !== TWO_FACTOR_KEY),
+    [tabs],
+  );
+  const utilItems = useMemo(
+    () => tabs.filter((tab) => tab.key === LOGOUT_KEY || tab.key === TWO_FACTOR_KEY),
+    [tabs],
+  );
 
   const settingsChildren = useMemo<NonNullable<MenuProps['items']>>(() => {
     if (!showSettingsNav) return [];
@@ -327,6 +347,10 @@ export default function AppSidebar() {
         window.location.href = window.X_UI_BASE_PATH || '/';
         return;
       }
+      if (key === TWO_FACTOR_KEY) {
+        setTwoFactorOpen(true);
+        return;
+      }
       navigate(key);
     },
     [navigate],
@@ -439,6 +463,7 @@ export default function AppSidebar() {
           items={toMenuItems(utilItems)}
           onClick={onMenuClick}
         />
+        <AdminQuotaWidget collapsed={railCollapsed} />
         <div className="sider-footer">
           <VersionBadge version={panelVersion} collapsed={railCollapsed} />
         </div>
@@ -524,6 +549,7 @@ export default function AppSidebar() {
             setDrawerOpen(false);
           }}
         />
+        <AdminQuotaWidget />
         <div className="drawer-footer">
           <VersionBadge version={panelVersion} />
         </div>
@@ -539,6 +565,22 @@ export default function AppSidebar() {
           <MenuOutlined aria-hidden />
         </button>
       )}
+
+      <Modal
+        open={twoFactorOpen}
+        title={t('pages.settings.security.twoFactor')}
+        footer={null}
+        onCancel={() => setTwoFactorOpen(false)}
+        destroyOnHidden
+      >
+        <SettingListItem
+          paddings="small"
+          title={t('pages.settings.security.twoFactorEnable')}
+          description={t('pages.settings.security.twoFactorEnableDesc')}
+        >
+          <AccountTwoFactorSwitch enabled={!!admin?.twoFactorEnable} />
+        </SettingListItem>
+      </Modal>
     </div>
   );
 }

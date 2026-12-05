@@ -207,7 +207,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/login',
         summary:
-          'Authenticate with username + password and receive a session cookie. Required before any cookie-based API call.',
+          'Authenticate with username + password (and that account’s OTP when enrolled) and receive a session cookie. Required before any cookie-based API call. 2FA is per admin: when the password is correct but the account has 2FA and no code was sent, the response is success=false with obj.needTwoFactor=true (not counted as a failed login for rate limiting).',
         params: [
           { name: 'username', in: 'body', type: 'string', desc: 'Panel admin username.' },
           { name: 'password', in: 'body', type: 'string', desc: 'Panel admin password.' },
@@ -215,13 +215,14 @@ export const sections: readonly Section[] = [
             name: 'twoFactorCode',
             in: 'body',
             type: 'string',
-            desc: 'OTP code when 2FA is enabled. Omit otherwise.',
+            desc: 'OTP for this admin account when that account has 2FA enabled. Omit on the first attempt; retry with the code after needTwoFactor.',
             optional: true,
           },
         ],
         body: '{\n  "username": "admin",\n  "password": "admin",\n  "twoFactorCode": "123456"\n}',
         response: '{\n  "success": true,\n  "msg": "Logged in successfully"\n}',
-        errorResponse: '{\n  "success": false,\n  "msg": "Wrong username or password"\n}',
+        errorResponse:
+          '{\n  "success": false,\n  "msg": "Enter the two-factor code for this account.",\n  "obj": { "needTwoFactor": true }\n}',
       },
       {
         method: 'POST',
@@ -247,7 +248,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/getTwoFactorEnable',
         summary:
-          'Returns whether 2FA is enabled on the panel — used by the login page to decide whether to show the OTP field.',
+          'Deprecated compatibility shim. Always returns false; the login page discovers per-account 2FA via login’s needTwoFactor response.',
         response: '{\n  "success": true,\n  "obj": false\n}',
       },
     ],
@@ -1702,7 +1703,38 @@ export const sections: readonly Section[] = [
       {
         method: 'GET',
         path: '/panel/api/admins/current',
-        summary: 'Return the logged-in administrator with role permissions and limits JSON.',
+        summary:
+          'Return the logged-in administrator with role permissions, limits JSON, and whether this account has 2FA enabled (secret never returned).',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/admins/current/twoFactor/enable',
+        summary:
+          'Enroll TOTP for the logged-in administrator. Body token is the Base32 secret shown in the QR; code must match that secret. Bumps login epoch for other sessions of this user.',
+        params: [
+          { name: 'token', in: 'body (json)', type: 'string', desc: 'Base32 TOTP secret.' },
+          {
+            name: 'code',
+            in: 'body (json)',
+            type: 'string',
+            desc: 'Current 6-digit code for that secret.',
+          },
+        ],
+        body: '{\n  "token": "JBSWY3DPEHPK3PXP",\n  "code": "123456"\n}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/admins/current/twoFactor/disable',
+        summary: 'Disable TOTP for the logged-in administrator after verifying a current code.',
+        params: [
+          {
+            name: 'code',
+            in: 'body (json)',
+            type: 'string',
+            desc: 'Current 6-digit authenticator code.',
+          },
+        ],
+        body: '{\n  "code": "123456"\n}',
       },
       {
         method: 'GET',
@@ -1712,13 +1744,17 @@ export const sections: readonly Section[] = [
       {
         method: 'GET',
         path: '/panel/api/admins/list',
-        summary: 'List administrators with role metadata, limits, and live used bytes.',
+        summary:
+          'List administrators with role metadata, limits, live used bytes, and twoFactorEnable (no secrets).',
+        responseSchema: 'AdminView',
+        responseSchemaArray: true,
       },
       {
         method: 'GET',
         path: '/panel/api/admins/get/:id',
         summary: 'Fetch one administrator by ID.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Administrator ID.' }],
+        responseSchema: 'AdminView',
       },
       {
         method: 'POST',
@@ -1772,6 +1808,13 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/admins/resetUsage/:id',
         summary: 'Reset traffic for all clients owned by the administrator and resync used bytes.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Administrator ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/admins/resetTwoFactor/:id',
+        summary:
+          'Clear another administrator’s TOTP enrollment (admins.update). Used when an account is locked out of its authenticator.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Administrator ID.' }],
       },
       {

@@ -139,7 +139,8 @@
         "emptyUsername": "Zadajte používateľské meno",
         "emptyPassword": "Zadajte heslo",
         "wrongUsernameOrPassword": "Nesprávne používateľské meno, heslo alebo kód dvojfaktorového overenia.",
-        "successLogin": "Úspešne ste sa prihlásili."
+        "successLogin": "Úspešne ste sa prihlásili.",
+        "twoFactorRequired": "Zadajte dvojfaktorový kód pre tento účet."
       }
     },
     "index": {
@@ -1595,7 +1596,7 @@
         "admin": "Prihlasovacie údaje správcu",
         "twoFactor": "Dvojfaktorové overenie",
         "twoFactorEnable": "Zapnúť 2FA",
-        "twoFactorEnableDesc": "Pridá ďalší krok overenia a zvýši bezpečnosť prihlásenia.",
+        "twoFactorEnableDesc": "Pridá krok autentifikátora len pre vaše prihlásenie. Ostatných adminov neovplyvní.",
         "twoFactorModalSetTitle": "Zapnúť dvojfaktorové overenie",
         "twoFactorModalDeleteTitle": "Vypnúť dvojfaktorové overenie",
         "twoFactorModalSteps": "Dvojfaktorové overenie nastavíte takto:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "Resetovať 2FA",
+      "resetTwoFactorConfirmTitle": "Resetovať 2FA pre {name}?",
+      "resetTwoFactorConfirmContent": "Môžu sa prihlásiť bez autentifikátora, kým 2FA znova nezapnú.",
+      "twoFactorOn": "Zap",
+      "twoFactorOff": "Vyp",
+      "quotaUnlimitedHint": "Účet nemá limit dát; nižšie je len aktuálne použitie."
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

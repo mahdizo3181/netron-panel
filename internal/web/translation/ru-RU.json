@@ -139,7 +139,8 @@
         "emptyUsername": "Введите имя пользователя",
         "emptyPassword": "Введите пароль",
         "wrongUsernameOrPassword": "Неверные данные учетной записи.",
-        "successLogin": "Вход выполнен успешно"
+        "successLogin": "Вход выполнен успешно",
+        "twoFactorRequired": "Введите код двухфакторной аутентификации для этой учётной записи."
       }
     },
     "index": {
@@ -1470,7 +1471,7 @@
         "admin": "Учетные данные администратора",
         "twoFactor": "Двухфакторная аутентификация",
         "twoFactorEnable": "Включить 2FA",
-        "twoFactorEnableDesc": "Добавляет дополнительный уровень аутентификации для повышения безопасности.",
+        "twoFactorEnableDesc": "Добавляет шаг аутентификатора только для вашего входа. Других администраторов не затрагивает.",
         "twoFactorModalSetTitle": "Включить двухфакторную аутентификацию",
         "twoFactorModalDeleteTitle": "Отключить двухфакторную аутентификацию",
         "twoFactorModalSteps": "Для настройки двухфакторной аутентификации выполните несколько шагов:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "Сбросить 2FA",
+      "resetTwoFactorConfirmTitle": "Сбросить 2FA для {name}?",
+      "resetTwoFactorConfirmContent": "Они смогут входить без аутентификатора, пока снова не включат 2FA.",
+      "twoFactorOn": "Вкл",
+      "twoFactorOff": "Выкл",
+      "quotaUnlimitedHint": "Лимит трафика для аккаунта не задан; ниже — текущее потребление."
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

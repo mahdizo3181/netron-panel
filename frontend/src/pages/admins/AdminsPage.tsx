@@ -32,6 +32,7 @@ import {
   MoreOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SafetyOutlined,
   StopOutlined,
   TeamOutlined,
   UserOutlined,
@@ -61,6 +62,7 @@ const AdminViewSchema = z.object({
   dataLimit: z.number(),
   usedBytes: z.number(),
   totalUsers: z.number(),
+  twoFactorEnable: z.boolean().optional(),
   permissionOverrides: z.record(z.string(), z.unknown()).optional(),
   profileTitle: z.string().optional(),
   supportUrl: z.string().optional(),
@@ -377,6 +379,18 @@ export default function AdminsPage() {
             `/panel/api/admins/resetUsage/${id}`,
           ),
       },
+      canUpdate &&
+        record.twoFactorEnable && {
+          key: 'resetTwoFactor',
+          icon: <SafetyOutlined aria-hidden />,
+          label: t('pages.admins.resetTwoFactor'),
+          onClick: () =>
+            confirmAction(
+              t('pages.admins.resetTwoFactorConfirmTitle', { name: record.username }),
+              t('pages.admins.resetTwoFactorConfirmContent'),
+              `/panel/api/admins/resetTwoFactor/${id}`,
+            ),
+        },
       canUpdate && {
         key: 'disableClients',
         icon: <MinusCircleOutlined aria-hidden />,
@@ -441,6 +455,16 @@ export default function AdminsPage() {
       render: (status: string) => (
         <Tag color={status === 'active' ? 'success' : 'default'}>
           {status === 'active' ? t('pages.admins.active') : t('pages.admins.disabled')}
+        </Tag>
+      ),
+    },
+    {
+      title: t('pages.settings.security.twoFactor'),
+      dataIndex: 'twoFactorEnable',
+      width: 88,
+      render: (on: boolean | undefined) => (
+        <Tag color={on ? 'processing' : 'default'}>
+          {on ? t('pages.admins.twoFactorOn') : t('pages.admins.twoFactorOff')}
         </Tag>
       ),
     },

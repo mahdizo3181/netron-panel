@@ -139,7 +139,8 @@
         "emptyUsername": "Username is required",
         "emptyPassword": "Password is required",
         "wrongUsernameOrPassword": "Invalid username or password or two-factor code.",
-        "successLogin": "You have successfully logged into your account."
+        "successLogin": "You have successfully logged into your account.",
+        "twoFactorRequired": "Enter the two-factor code for this account."
       }
     },
     "index": {
@@ -1595,7 +1596,7 @@
         "admin": "Admin credentials",
         "twoFactor": "Two-factor authentication",
         "twoFactorEnable": "Enable 2FA",
-        "twoFactorEnableDesc": "Adds an additional layer of authentication to provide more security.",
+        "twoFactorEnableDesc": "Adds an authenticator step only for your own login. Other admins are unaffected.",
         "twoFactorModalSetTitle": "Enable two-factor authentication",
         "twoFactorModalDeleteTitle": "Disable two-factor authentication",
         "twoFactorModalSteps": "To set up two-factor authentication, perform a few steps:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "Reset 2FA",
+      "resetTwoFactorConfirmTitle": "Reset 2FA for {name}?",
+      "resetTwoFactorConfirmContent": "They can sign in without an authenticator until they enable 2FA again.",
+      "twoFactorOn": "On",
+      "twoFactorOff": "Off",
+      "quotaUnlimitedHint": "No volume cap on your account; usage below is informational."
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

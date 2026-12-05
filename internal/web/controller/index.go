@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"text/template"
 	"time"
@@ -120,6 +121,15 @@ func (a *IndexController) login(c *gin.Context) {
 
 	user, checkErr := a.userService.CheckUser(form.Username, form.Password, form.TwoFactorCode)
 
+	if errors.Is(checkErr, panel.ErrNeedTwoFactor) {
+		c.JSON(http.StatusOK, entity.Msg{
+			Success: false,
+			Msg:     I18nWeb(c, "pages.login.toasts.twoFactorRequired"),
+			Obj:     gin.H{"needTwoFactor": true},
+		})
+		return
+	}
+
 	if user == nil {
 		reason := loginFailureReason(checkErr)
 		if blockedUntil, blocked := defaultLoginLimiter.registerFailure(remoteIP, form.Username); blocked {
@@ -156,7 +166,7 @@ func (a *IndexController) login(c *gin.Context) {
 }
 
 func loginFailureReason(err error) string {
-	if err != nil && err.Error() == "invalid 2fa code" {
+	if errors.Is(err, panel.ErrInvalidTwoFactor) {
 		return "invalid 2FA code"
 	}
 	return "invalid credentials"
@@ -185,8 +195,8 @@ func (a *IndexController) csrfToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "obj": token})
 }
 
-// getTwoFactorEnable retrieves the current status of two-factor authentication.
+// getTwoFactorEnable is kept for older login clients. Per-user 2FA is
+// discovered via login's needTwoFactor response, so this always returns false.
 func (a *IndexController) getTwoFactorEnable(c *gin.Context) {
-	status, err := a.settingService.GetTwoFactorEnable()
-	jsonObj(c, status, err)
+	jsonObj(c, false, nil)
 }

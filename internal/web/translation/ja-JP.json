@@ -139,7 +139,8 @@
         "emptyUsername": "ユーザー名を入力してください",
         "emptyPassword": "パスワードを入力してください",
         "wrongUsernameOrPassword": "ユーザー名、パスワード、または二段階認証コードが無効です。",
-        "successLogin": "アカウントに正常にログインしました。"
+        "successLogin": "アカウントに正常にログインしました。",
+        "twoFactorRequired": "このアカウントの二要素認証コードを入力してください。"
       }
     },
     "index": {
@@ -1470,7 +1471,7 @@
         "admin": "管理者の資格情報",
         "twoFactor": "二段階認証",
         "twoFactorEnable": "2FAを有効化",
-        "twoFactorEnableDesc": "セキュリティを強化するために追加の認証層を追加します。",
+        "twoFactorEnableDesc": "自分のログインにだけ認証アプリの手順を追加します。他の管理者には影響しません。",
         "twoFactorModalSetTitle": "二段階認証を有効にする",
         "twoFactorModalDeleteTitle": "二段階認証を無効にする",
         "twoFactorModalSteps": "二段階認証を設定するには、次の手順を実行してください:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "2FAをリセット",
+      "resetTwoFactorConfirmTitle": "{name} の2FAをリセットしますか？",
+      "resetTwoFactorConfirmContent": "再度2FAを有効にするまで、認証アプリなしでログインできます。",
+      "twoFactorOn": "オン",
+      "twoFactorOff": "オフ",
+      "quotaUnlimitedHint": "このアカウントに通信量上限はありません。下の使用量は参考です。"
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

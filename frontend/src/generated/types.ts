@@ -43,6 +43,7 @@ export interface AdminView {
   supportUrl: string;
   telegramId: string;
   totalUsers: number;
+  twoFactorEnable: boolean;
   usedBytes: number;
   username: string;
 }
@@ -1198,6 +1199,7 @@ export interface User {
   subscriptionDomain: string;
   supportUrl: string;
   telegramId: string;
+  twoFactorEnable: boolean;
   usedBytes: number;
   username: string;
 }

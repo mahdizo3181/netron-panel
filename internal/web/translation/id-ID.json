@@ -139,7 +139,8 @@
         "emptyUsername": "Nama Pengguna diperlukan",
         "emptyPassword": "Kata Sandi diperlukan",
         "wrongUsernameOrPassword": "Username, kata sandi, atau kode dua faktor tidak valid.",
-        "successLogin": "Anda telah berhasil masuk ke akun Anda."
+        "successLogin": "Anda telah berhasil masuk ke akun Anda.",
+        "twoFactorRequired": "Masukkan kode autentikasi dua faktor untuk akun ini."
       }
     },
     "index": {
@@ -1470,7 +1471,7 @@
         "admin": "Kredensial admin",
         "twoFactor": "Autentikasi dua faktor",
         "twoFactorEnable": "Aktifkan 2FA",
-        "twoFactorEnableDesc": "Menambahkan lapisan autentikasi tambahan untuk keamanan lebih.",
+        "twoFactorEnableDesc": "Menambah langkah autentikator hanya untuk login Anda. Admin lain tidak terpengaruh.",
         "twoFactorModalSetTitle": "Aktifkan autentikasi dua faktor",
         "twoFactorModalDeleteTitle": "Nonaktifkan autentikasi dua faktor",
         "twoFactorModalSteps": "Untuk menyiapkan autentikasi dua faktor, lakukan beberapa langkah:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "Remove clients for {name}?",
       "removeClientsContent": "Permanently deletes {count} client(s). This cannot be undone.",
       "deleteConfirmTitle": "Delete {name}?",
-      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted."
+      "deleteConfirmContent": "The administrator must have no clients. Owner accounts cannot be deleted.",
+      "resetTwoFactor": "Reset 2FA",
+      "resetTwoFactorConfirmTitle": "Reset 2FA untuk {name}?",
+      "resetTwoFactorConfirmContent": "Mereka dapat masuk tanpa autentikator sampai mengaktifkan 2FA lagi.",
+      "twoFactorOn": "Aktif",
+      "twoFactorOff": "Nonaktif",
+      "quotaUnlimitedHint": "Akun Anda tidak punya batas kuota; pemakaian di bawah hanya informasi."
     },
     "adminRoles": {
       "name": "Name",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "Reset usage",
       "inboundsSection": "Inbounds",
       "inboundsReadSimple": "Read (simple)",
+      "inboundsCreate": "Create",
+      "inboundsUpdate": "Update",
+      "inboundsDelete": "Delete",
       "settingsSection": "Settings",
       "settingsReadGeneral": "Read general settings",
       "nodesSection": "Nodes",

@@ -8,14 +8,25 @@ _openapi:
     - ./public/openapi.json
   toc:
     - depth: 2
-      title: Return the logged-in administrator with role permissions and limits JSON.
-      url: '#return-the-logged-in-administrator-with-role-permissions-and-limits-json'
+      title: Return the logged-in administrator with role permissions, limits JSON,
+        and whether this account has 2FA enabled (secret never returned).
+      url: '#return-the-logged-in-administrator-with-role-permissions-limits-json-and-whether-this-account-has-2fa-enabled-secret-never-returned'
+    - depth: 2
+      title: Enroll TOTP for the logged-in administrator. Body token is the Base32
+        secret shown in the QR; code must match that secret. Bumps login epoch
+        for other sessions of this user.
+      url: '#enroll-totp-for-the-logged-in-administrator-body-token-is-the-base32-secret-shown-in-the-qr-code-must-match-that-secret-bumps-login-epoch-for-other-sessions-of-this-user'
+    - depth: 2
+      title: Disable TOTP for the logged-in administrator after verifying a current
+        code.
+      url: '#disable-totp-for-the-logged-in-administrator-after-verifying-a-current-code'
     - depth: 2
       title: Aggregate administrator counts (total, active, disabled, quota-limited).
       url: '#aggregate-administrator-counts-total-active-disabled-quota-limited'
     - depth: 2
-      title: List administrators with role metadata, limits, and live used bytes.
-      url: '#list-administrators-with-role-metadata-limits-and-live-used-bytes'
+      title: List administrators with role metadata, limits, live used bytes, and
+        twoFactorEnable (no secrets).
+      url: '#list-administrators-with-role-metadata-limits-live-used-bytes-and-twofactorenable-no-secrets'
     - depth: 2
       title: Fetch one administrator by ID.
       url: '#fetch-one-administrator-by-id'
@@ -39,6 +50,10 @@ _openapi:
         bytes.
       url: '#reset-traffic-for-all-clients-owned-by-the-administrator-and-resync-used-bytes'
     - depth: 2
+      title: Clear another administrator’s TOTP enrollment (admins.update). Used when
+        an account is locked out of its authenticator.
+      url: '#clear-another-administrators-totp-enrollment-adminsupdate-used-when-an-account-is-locked-out-of-its-authenticator'
+    - depth: 2
       title: Disable every active client owned by the administrator.
       url: '#disable-every-active-client-owned-by-the-administrator'
     - depth: 2
@@ -49,14 +64,22 @@ _openapi:
       url: '#delete-every-client-owned-by-the-administrator'
   structuredData:
     headings:
-      - content: Return the logged-in administrator with role permissions and limits
-          JSON.
-        id: return-the-logged-in-administrator-with-role-permissions-and-limits-json
+      - content: Return the logged-in administrator with role permissions, limits JSON,
+          and whether this account has 2FA enabled (secret never returned).
+        id: return-the-logged-in-administrator-with-role-permissions-limits-json-and-whether-this-account-has-2fa-enabled-secret-never-returned
+      - content: Enroll TOTP for the logged-in administrator. Body token is the Base32
+          secret shown in the QR; code must match that secret. Bumps login epoch
+          for other sessions of this user.
+        id: enroll-totp-for-the-logged-in-administrator-body-token-is-the-base32-secret-shown-in-the-qr-code-must-match-that-secret-bumps-login-epoch-for-other-sessions-of-this-user
+      - content: Disable TOTP for the logged-in administrator after verifying a current
+          code.
+        id: disable-totp-for-the-logged-in-administrator-after-verifying-a-current-code
       - content: Aggregate administrator counts (total, active, disabled,
           quota-limited).
         id: aggregate-administrator-counts-total-active-disabled-quota-limited
-      - content: List administrators with role metadata, limits, and live used bytes.
-        id: list-administrators-with-role-metadata-limits-and-live-used-bytes
+      - content: List administrators with role metadata, limits, live used bytes, and
+          twoFactorEnable (no secrets).
+        id: list-administrators-with-role-metadata-limits-live-used-bytes-and-twofactorenable-no-secrets
       - content: Fetch one administrator by ID.
         id: fetch-one-administrator-by-id
       - content: Create a non-owner administrator.
@@ -72,6 +95,9 @@ _openapi:
       - content: Reset traffic for all clients owned by the administrator and resync
           used bytes.
         id: reset-traffic-for-all-clients-owned-by-the-administrator-and-resync-used-bytes
+      - content: Clear another administrator’s TOTP enrollment (admins.update). Used
+          when an account is locked out of its authenticator.
+        id: clear-another-administrators-totp-enrollment-adminsupdate-used-when-an-account-is-locked-out-of-its-authenticator
       - content: Disable every active client owned by the administrator.
         id: disable-every-active-client-owned-by-the-administrator
       - content: Re-enable quota-disabled clients for the administrator when quota
@@ -89,7 +115,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/admins/current","method":"get"},{"path":"/panel/api/admins/stats","method":"get"},{"path":"/panel/api/admins/list","method":"get"},{"path":"/panel/api/admins/get/{id}","method":"get"},{"path":"/panel/api/admins/add","method":"post"},{"path":"/panel/api/admins/update/{id}","method":"post"},{"path":"/panel/api/admins/del/{id}","method":"post"},{"path":"/panel/api/admins/enable/{id}","method":"post"},{"path":"/panel/api/admins/disable/{id}","method":"post"},{"path":"/panel/api/admins/resetUsage/{id}","method":"post"},{"path":"/panel/api/admins/users/disableActive/{id}","method":"post"},{"path":"/panel/api/admins/users/activateDisabled/{id}","method":"post"},{"path":"/panel/api/admins/users/removeAll/{id}","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/admins/current","method":"get"},{"path":"/panel/api/admins/current/twoFactor/enable","method":"post"},{"path":"/panel/api/admins/current/twoFactor/disable","method":"post"},{"path":"/panel/api/admins/stats","method":"get"},{"path":"/panel/api/admins/list","method":"get"},{"path":"/panel/api/admins/get/{id}","method":"get"},{"path":"/panel/api/admins/add","method":"post"},{"path":"/panel/api/admins/update/{id}","method":"post"},{"path":"/panel/api/admins/del/{id}","method":"post"},{"path":"/panel/api/admins/enable/{id}","method":"post"},{"path":"/panel/api/admins/disable/{id}","method":"post"},{"path":"/panel/api/admins/resetUsage/{id}","method":"post"},{"path":"/panel/api/admins/resetTwoFactor/{id}","method":"post"},{"path":"/panel/api/admins/users/disableActive/{id}","method":"post"},{"path":"/panel/api/admins/users/activateDisabled/{id}","method":"post"},{"path":"/panel/api/admins/users/removeAll/{id}","method":"post"}]} showTitle />
     </>
   );
 }

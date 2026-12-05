@@ -31,6 +31,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "supportUrl": "https://t.me/support",
     "telegramId": "123456789",
     "totalUsers": 5,
+    "twoFactorEnable": false,
     "usedBytes": 0,
     "username": "reseller1"
   },
@@ -1325,6 +1326,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "subscriptionDomain": "",
     "supportUrl": "",
     "telegramId": "",
+    "twoFactorEnable": false,
     "usedBytes": 0,
     "username": ""
   }

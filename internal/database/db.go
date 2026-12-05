@@ -1759,9 +1759,72 @@ func runSeeders(isUsersEmpty bool) error {
 		return err
 	}
 
+	if err := migratePanelTwoFactorToOwnerUser(); err != nil {
+		return err
+	}
+
 	// Idempotent, not seeder-gated: bad values can re-enter via a restored
 	// backup, so re-check on every start.
 	return normalizeSettingPaths()
+}
+
+// Moves the legacy panel-wide TOTP onto the owner user so operators are not
+// forced through the owner's authenticator at login.
+func migratePanelTwoFactorToOwnerUser() error {
+	const seederName = "PanelTwoFactorToOwnerUser"
+
+	var count int64
+	if err := db.Model(&model.HistoryOfSeeders{}).Where("seeder_name = ?", seederName).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		var enableRow, tokenRow model.Setting
+		enableErr := tx.Where("key = ?", "twoFactorEnable").First(&enableRow).Error
+		tokenErr := tx.Where("key = ?", "twoFactorToken").First(&tokenRow).Error
+		if enableErr != nil && !errors.Is(enableErr, gorm.ErrRecordNotFound) {
+			return enableErr
+		}
+		if tokenErr != nil && !errors.Is(tokenErr, gorm.ErrRecordNotFound) {
+			return tokenErr
+		}
+
+		enabled := strings.EqualFold(strings.TrimSpace(enableRow.Value), "true")
+		token := strings.TrimSpace(tokenRow.Value)
+		if enabled && token != "" {
+			var ownerID int
+			err := tx.Table("users AS u").
+				Select("u.id").
+				Joins("JOIN admin_roles AS r ON r.id = u.role_id").
+				Where("r.owner_role = ?", true).
+				Order("u.id ASC").
+				Limit(1).
+				Scan(&ownerID).Error
+			if err != nil {
+				return err
+			}
+			if ownerID > 0 {
+				if err := tx.Model(&model.User{}).Where("id = ?", ownerID).Updates(map[string]any{
+					"two_factor_enable": true,
+					"two_factor_token":  token,
+				}).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		if err := tx.Model(&model.Setting{}).Where("key = ?", "twoFactorEnable").Update("value", "false").Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&model.Setting{}).Where("key = ?", "twoFactorToken").Update("value", "").Error; err != nil {
+			return err
+		}
+
+		return tx.Create(&model.HistoryOfSeeders{SeederName: seederName}).Error
+	})
 }
 
 func seedRBACDefaults() error {

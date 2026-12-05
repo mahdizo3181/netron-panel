@@ -10,9 +10,13 @@ _openapi:
     - ./public/openapi.json
   toc:
     - depth: 2
-      title: Authenticate with username + password and receive a session cookie.
-        Required before any cookie-based API call.
-      url: '#authenticate-with-username--password-and-receive-a-session-cookie-required-before-any-cookie-based-api-call'
+      title: 'Authenticate with username + password (and that account’s OTP when
+        enrolled) and receive a session cookie. Required before any cookie-based
+        API call. 2FA is per admin: when the password is correct but the account
+        has 2FA and no code was sent, the response is success=false with
+        obj.needTwoFactor=true (not counted as a failed login for rate
+        limiting).'
+      url: '#authenticate-with-username--password-and-that-accounts-otp-when-enrolled-and-receive-a-session-cookie-required-before-any-cookie-based-api-call-2fa-is-per-admin-when-the-password-is-correct-but-the-account-has-2fa-and-no-code-was-sent-the-response-is-successfalse-with-objneedtwofactortrue-not-counted-as-a-failed-login-for-rate-limiting'
     - depth: 2
       title: Clear the session cookie. Requires the CSRF header for browser sessions.
       url: '#clear-the-session-cookie-requires-the-csrf-header-for-browser-sessions'
@@ -29,14 +33,18 @@ _openapi:
         Used by the login page and panel sponsor slots.
       url: '#public-active-paid-sponsor-placements-read-from-the-project-sponsorsjson-cached-for-1h-entries-outside-their-fromuntil-window-are-dropped-logos-are-proxied-by-the-panel-at-sponsorslogoname-used-by-the-login-page-and-panel-sponsor-slots'
     - depth: 2
-      title: Returns whether 2FA is enabled on the panel — used by the login page to
-        decide whether to show the OTP field.
-      url: '#returns-whether-2fa-is-enabled-on-the-panel--used-by-the-login-page-to-decide-whether-to-show-the-otp-field'
+      title: Deprecated compatibility shim. Always returns false; the login page
+        discovers per-account 2FA via login’s needTwoFactor response.
+      url: '#deprecated-compatibility-shim-always-returns-false-the-login-page-discovers-per-account-2fa-via-logins-needtwofactor-response'
   structuredData:
     headings:
-      - content: Authenticate with username + password and receive a session cookie.
-          Required before any cookie-based API call.
-        id: authenticate-with-username--password-and-receive-a-session-cookie-required-before-any-cookie-based-api-call
+      - content: 'Authenticate with username + password (and that account’s OTP when
+          enrolled) and receive a session cookie. Required before any
+          cookie-based API call. 2FA is per admin: when the password is correct
+          but the account has 2FA and no code was sent, the response is
+          success=false with obj.needTwoFactor=true (not counted as a failed
+          login for rate limiting).'
+        id: authenticate-with-username--password-and-that-accounts-otp-when-enrolled-and-receive-a-session-cookie-required-before-any-cookie-based-api-call-2fa-is-per-admin-when-the-password-is-correct-but-the-account-has-2fa-and-no-code-was-sent-the-response-is-successfalse-with-objneedtwofactortrue-not-counted-as-a-failed-login-for-rate-limiting
       - content: Clear the session cookie. Requires the CSRF header for browser
           sessions.
         id: clear-the-session-cookie-requires-the-csrf-header-for-browser-sessions
@@ -50,9 +58,9 @@ _openapi:
           are dropped. Logos are proxied by the panel at /sponsors/logo/{name}.
           Used by the login page and panel sponsor slots.
         id: public-active-paid-sponsor-placements-read-from-the-project-sponsorsjson-cached-for-1h-entries-outside-their-fromuntil-window-are-dropped-logos-are-proxied-by-the-panel-at-sponsorslogoname-used-by-the-login-page-and-panel-sponsor-slots
-      - content: Returns whether 2FA is enabled on the panel — used by the login page to
-          decide whether to show the OTP field.
-        id: returns-whether-2fa-is-enabled-on-the-panel--used-by-the-login-page-to-decide-whether-to-show-the-otp-field
+      - content: Deprecated compatibility shim. Always returns false; the login page
+          discovers per-account 2FA via login’s needTwoFactor response.
+        id: deprecated-compatibility-shim-always-returns-false-the-login-page-discovers-per-account-2fa-via-logins-needtwofactor-response
     contents: []
 ---
 

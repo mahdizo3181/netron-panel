@@ -65,6 +65,7 @@ export const AdminViewSchema = z.object({
   supportUrl: z.string(),
   telegramId: z.string(),
   totalUsers: z.number().int(),
+  twoFactorEnable: z.boolean(),
   usedBytes: z.number().int(),
   username: z.string(),
 });
@@ -1279,6 +1280,7 @@ export const UserSchema = z.object({
   subscriptionDomain: z.string(),
   supportUrl: z.string(),
   telegramId: z.string(),
+  twoFactorEnable: z.boolean(),
   usedBytes: z.number().int(),
   username: z.string(),
 });

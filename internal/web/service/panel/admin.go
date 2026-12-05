@@ -39,6 +39,7 @@ type AdminView struct {
 	DataLimit           int64          `json:"dataLimit" example:"10737418240"`
 	UsedBytes           int64          `json:"usedBytes" example:"0"`
 	TotalUsers          int64          `json:"totalUsers" example:"5"`
+	TwoFactorEnable     bool           `json:"twoFactorEnable" example:"false"`
 	ProfileTitle        string         `json:"profileTitle" example:"VIP Clients"`
 	SupportURL          string         `json:"supportUrl" example:"https://t.me/support"`
 	SubscriptionDomain  string         `json:"subscriptionDomain" example:"sub.example.com"`
@@ -105,6 +106,7 @@ func adminToView(user *model.User, role *model.AdminRole, totalUsers int64) *Adm
 		DataLimit:           user.DataLimit,
 		UsedBytes:           user.UsedBytes,
 		TotalUsers:          totalUsers,
+		TwoFactorEnable:     user.TwoFactorEnable,
 		ProfileTitle:        user.ProfileTitle,
 		SupportURL:          user.SupportURL,
 		SubscriptionDomain:  user.SubscriptionDomain,

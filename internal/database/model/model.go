@@ -60,6 +60,9 @@ type User struct {
 	QuotaWarn80Sent  bool `json:"-" gorm:"column:quota_warn_80_sent;default:false"`
 	QuotaWarn100Sent bool `json:"-" gorm:"column:quota_warn_100_sent;default:false"`
 
+	TwoFactorEnable bool   `json:"twoFactorEnable" gorm:"column:two_factor_enable;default:false" example:"false"`
+	TwoFactorToken  string `json:"-" gorm:"column:two_factor_token"`
+
 	PermissionOverridesJSON string `json:"permissionOverrides" gorm:"column:permission_overrides;type:text"`
 }
 

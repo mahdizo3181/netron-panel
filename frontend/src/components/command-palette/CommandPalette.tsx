@@ -37,6 +37,7 @@ import { activateOnKey } from '@/utils/a11y';
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useTheme } from '@/hooks/useTheme';
+import { useCurrentAdmin } from '@/hooks/useCurrentAdmin';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
 import type { ClientRecord, InboundOption } from '@/schemas/client';
 import { commandPaletteStore, useCommandPalette } from './useCommandPalette';
@@ -93,6 +94,8 @@ export default function CommandPalette() {
   const [messageApi, messageContextHolder] = message.useMessage();
   const navigate = useNavigate();
   const { isDark, isUltra, toggleTheme, toggleUltra, antdThemeConfig } = useTheme();
+  const { isOwner, hasPermission } = useCurrentAdmin();
+  const canCreateInbound = isOwner || hasPermission('inbounds', 'create');
   const { isOpen, close } = useCommandPalette();
   const { allSetting } = useAllSettings();
   const { data: inbounds = [] } = useInboundOptions();
@@ -558,18 +561,22 @@ export default function CommandPalette() {
         icon: isDark ? <SunOutlined aria-hidden /> : <MoonOutlined aria-hidden />,
         action: cycleTheme,
       },
-      {
-        id: 'act-add-inbound',
-        category: 'actions',
-        title: t('pages.inbounds.addInbound'),
-        subtitle: t('menu.inbounds'),
-        keywords: ['add inbound', 'create inbound', 'new port', 'new inbound'],
-        icon: <PlusOutlined aria-hidden style={{ color: '#52c41a' }} />,
-        action: () => {
-          close();
-          navigate('/inbounds');
-        },
-      },
+      ...(canCreateInbound
+        ? [
+            {
+              id: 'act-add-inbound',
+              category: 'actions' as const,
+              title: t('pages.inbounds.addInbound'),
+              subtitle: t('menu.inbounds'),
+              keywords: ['add inbound', 'create inbound', 'new port', 'new inbound'],
+              icon: <PlusOutlined aria-hidden style={{ color: '#52c41a' }} />,
+              action: () => {
+                close();
+                navigate('/inbounds');
+              },
+            },
+          ]
+        : []),
       {
         id: 'act-add-client',
         category: 'actions',
@@ -600,6 +607,7 @@ export default function CommandPalette() {
     copySubscription,
     restartXray,
     cycleTheme,
+    canCreateInbound,
   ]);
 
   const clampedActiveIndex = Math.min(activeIndex, Math.max(0, items.length - 1));

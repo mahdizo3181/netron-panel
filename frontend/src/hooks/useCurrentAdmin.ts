@@ -36,6 +36,7 @@ const CurrentAdminSchema = z.object({
   roleId: z.number(),
   dataLimit: z.number(),
   usedBytes: z.number(),
+  twoFactorEnable: z.boolean().optional(),
   permissions: PermissionMapSchema.optional(),
   limits: PermissionMapSchema.optional(),
   role: CurrentAdminRoleSchema,

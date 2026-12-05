@@ -139,7 +139,8 @@
         "emptyUsername": "لطفا یک نام‌کاربری وارد کنید‌",
         "emptyPassword": "لطفا یک رمزعبور وارد کنید",
         "wrongUsernameOrPassword": "نام کاربری، رمز عبور یا کد دو مرحله‌ای نامعتبر است.",
-        "successLogin": "شما با موفقیت به حساب کاربری خود وارد شدید."
+        "successLogin": "شما با موفقیت به حساب کاربری خود وارد شدید.",
+        "twoFactorRequired": "کد تأیید دو مرحله‌ای این حساب را وارد کنید."
       }
     },
     "index": {
@@ -1474,7 +1475,7 @@
         "admin": "اعتبارنامه‌های ادمین",
         "twoFactor": "احراز هویت دو مرحله‌ای",
         "twoFactorEnable": "فعال‌سازی 2FA",
-        "twoFactorEnableDesc": "یک لایه اضافی امنیتی برای احراز هویت فراهم می‌کند.",
+        "twoFactorEnableDesc": "فقط برای ورود خودتان یک مرحله Authenticator اضافه می‌کند؛ ادمین‌های دیگر تحت تأثیر نیستند.",
         "twoFactorModalSetTitle": "فعال‌سازی احراز هویت دو مرحله‌ای",
         "twoFactorModalDeleteTitle": "غیرفعال‌سازی احراز هویت دو مرحله‌ای",
         "twoFactorModalSteps": "برای راه‌اندازی احراز هویت دو مرحله‌ای، مراحل زیر را انجام دهید:",
@@ -2579,7 +2580,13 @@
       "removeClientsTitle": "حذف کلاینت‌های {name}؟",
       "removeClientsContent": "{count} کلاینت برای همیشه حذف می‌شود. بازگشت ندارد.",
       "deleteConfirmTitle": "حذف {name}؟",
-      "deleteConfirmContent": "مدیر نباید کلاینت داشته باشد. حساب مالک قابل حذف نیست."
+      "deleteConfirmContent": "مدیر نباید کلاینت داشته باشد. حساب مالک قابل حذف نیست.",
+      "resetTwoFactor": "بازنشانی ۲FA",
+      "resetTwoFactorConfirmTitle": "۲FA برای {name} بازنشانی شود؟",
+      "resetTwoFactorConfirmContent": "تا وقتی دوباره ۲FA را روشن کنند، بدون Authenticator وارد می‌شوند.",
+      "twoFactorOn": "روشن",
+      "twoFactorOff": "خاموش",
+      "quotaUnlimitedHint": "سقف حجمی برای حساب شما ست نشده؛ عدد زیر فقط مصرف فعلی است."
     },
     "adminRoles": {
       "name": "نام",
@@ -2606,6 +2613,9 @@
       "usersResetUsage": "ریست مصرف",
       "inboundsSection": "ورودی‌ها",
       "inboundsReadSimple": "خواندن (ساده)",
+      "inboundsCreate": "ایجاد",
+      "inboundsUpdate": "ویرایش",
+      "inboundsDelete": "حذف",
       "settingsSection": "تنظیمات",
       "settingsReadGeneral": "خواندن تنظیمات عمومی",
       "nodesSection": "نودها",

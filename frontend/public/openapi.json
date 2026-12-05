@@ -162,6 +162,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "twoFactorEnable": {
+            "example": false,
+            "type": "boolean"
+          },
           "usedBytes": {
             "example": 0,
             "format": "int64",
@@ -185,6 +189,7 @@
           "supportUrl",
           "telegramId",
           "totalUsers",
+          "twoFactorEnable",
           "usedBytes",
           "username"
         ],
@@ -5294,6 +5299,10 @@
           "telegramId": {
             "type": "string"
           },
+          "twoFactorEnable": {
+            "example": false,
+            "type": "boolean"
+          },
           "usedBytes": {
             "format": "int64",
             "type": "integer"
@@ -5313,6 +5322,7 @@
           "subscriptionDomain",
           "supportUrl",
           "telegramId",
+          "twoFactorEnable",
           "usedBytes",
           "username"
         ],
@@ -5428,7 +5438,7 @@
         "tags": [
           "Authentication"
         ],
-        "summary": "Authenticate with username + password and receive a session cookie. Required before any cookie-based API call.",
+        "summary": "Authenticate with username + password (and that account’s OTP when enrolled) and receive a session cookie. Required before any cookie-based API call. 2FA is per admin: when the password is correct but the account has 2FA and no code was sent, the response is success=false with obj.needTwoFactor=true (not counted as a failed login for rate limiting).",
         "operationId": "post_login",
         "requestBody": {
           "required": true,
@@ -5447,7 +5457,7 @@
                   },
                   "twoFactorCode": {
                     "type": "string",
-                    "description": "OTP code when 2FA is enabled. Omit otherwise."
+                    "description": "OTP for this admin account when that account has 2FA enabled. Omit on the first attempt; retry with the code after needTwoFactor."
                   }
                 },
                 "required": [
@@ -5504,7 +5514,10 @@
                 },
                 "example": {
                   "success": false,
-                  "msg": "Wrong username or password"
+                  "msg": "Enter the two-factor code for this account.",
+                  "obj": {
+                    "needTwoFactor": true
+                  }
                 }
               }
             }
@@ -5638,7 +5651,7 @@
         "tags": [
           "Authentication"
         ],
-        "summary": "Returns whether 2FA is enabled on the panel — used by the login page to decide whether to show the OTP field.",
+        "summary": "Deprecated compatibility shim. Always returns false; the login page discovers per-account 2FA via login’s needTwoFactor response.",
         "operationId": "post_getTwoFactorEnable",
         "responses": {
           "200": {
@@ -11593,8 +11606,118 @@
         "tags": [
           "Panel Admins"
         ],
-        "summary": "Return the logged-in administrator with role permissions and limits JSON.",
+        "summary": "Return the logged-in administrator with role permissions, limits JSON, and whether this account has 2FA enabled (secret never returned).",
         "operationId": "get_panel_api_admins_current",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/admins/current/twoFactor/enable": {
+      "post": {
+        "tags": [
+          "Panel Admins"
+        ],
+        "summary": "Enroll TOTP for the logged-in administrator. Body token is the Base32 secret shown in the QR; code must match that secret. Bumps login epoch for other sessions of this user.",
+        "operationId": "post_panel_api_admins_current_twoFactor_enable",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "Base32 TOTP secret."
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "Current 6-digit code for that secret."
+                  }
+                },
+                "required": [
+                  "token",
+                  "code"
+                ]
+              },
+              "example": {
+                "token": "JBSWY3DPEHPK3PXP",
+                "code": "123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/admins/current/twoFactor/disable": {
+      "post": {
+        "tags": [
+          "Panel Admins"
+        ],
+        "summary": "Disable TOTP for the logged-in administrator after verifying a current code.",
+        "operationId": "post_panel_api_admins_current_twoFactor_disable",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "Current 6-digit authenticator code."
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              },
+              "example": {
+                "code": "123456"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful response",
@@ -11653,7 +11776,7 @@
         "tags": [
           "Panel Admins"
         ],
-        "summary": "List administrators with role metadata, limits, and live used bytes.",
+        "summary": "List administrators with role metadata, limits, live used bytes, and twoFactorEnable (no secrets).",
         "operationId": "get_panel_api_admins_list",
         "responses": {
           "200": {
@@ -11669,8 +11792,35 @@
                     "msg": {
                       "type": "string"
                     },
-                    "obj": {}
+                    "obj": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminView"
+                      }
+                    }
                   }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "dataLimit": 10737418240,
+                      "id": 2,
+                      "permissionOverrides": {},
+                      "profileTitle": "VIP Clients",
+                      "roleId": 3,
+                      "roleName": "Operator",
+                      "roleSlug": "operator",
+                      "status": "active",
+                      "subscriptionDomain": "sub.example.com",
+                      "supportUrl": "https://t.me/support",
+                      "telegramId": "123456789",
+                      "totalUsers": 5,
+                      "twoFactorEnable": false,
+                      "usedBytes": 0,
+                      "username": "reseller1"
+                    }
+                  ]
                 }
               }
             }
@@ -11710,7 +11860,29 @@
                     "msg": {
                       "type": "string"
                     },
-                    "obj": {}
+                    "obj": {
+                      "$ref": "#/components/schemas/AdminView"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "dataLimit": 10737418240,
+                    "id": 2,
+                    "permissionOverrides": {},
+                    "profileTitle": "VIP Clients",
+                    "roleId": 3,
+                    "roleName": "Operator",
+                    "roleSlug": "operator",
+                    "status": "active",
+                    "subscriptionDomain": "sub.example.com",
+                    "supportUrl": "https://t.me/support",
+                    "telegramId": "123456789",
+                    "totalUsers": 5,
+                    "twoFactorEnable": false,
+                    "usedBytes": 0,
+                    "username": "reseller1"
                   }
                 }
               }
@@ -11957,6 +12129,47 @@
         ],
         "summary": "Reset traffic for all clients owned by the administrator and resync used bytes.",
         "operationId": "post_panel_api_admins_resetUsage_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Administrator ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/admins/resetTwoFactor/{id}": {
+      "post": {
+        "tags": [
+          "Panel Admins"
+        ],
+        "summary": "Clear another administrator’s TOTP enrollment (admins.update). Used when an account is locked out of its authenticator.",
+        "operationId": "post_panel_api_admins_resetTwoFactor_id",
         "parameters": [
           {
             "name": "id",

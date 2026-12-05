@@ -3,14 +3,23 @@ package controller
 import (
 	"strconv"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	core "github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service/panel"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/session"
 
 	"github.com/gin-gonic/gin"
 )
 
 type AdminController struct {
 	adminService panel.AdminService
+	userService  panel.UserService
+}
+
+type adminTwoFactorForm struct {
+	Token string `json:"token" form:"token"`
+	Code  string `json:"code" form:"code"`
 }
 
 func NewAdminController(g *gin.RouterGroup) *AdminController {
@@ -24,6 +33,10 @@ func (a *AdminController) initRouter(g *gin.RouterGroup) {
 	g.GET("/stats", requireAdminPermission("admins", "read"), a.stats)
 	g.GET("/list", requireAdminPermission("admins", "read"), a.list)
 	g.GET("/get/:id", requireAdminPermission("admins", "read"), a.get)
+
+	g.POST("/current/twoFactor/enable", a.enableOwnTwoFactor)
+	g.POST("/current/twoFactor/disable", a.disableOwnTwoFactor)
+	g.POST("/resetTwoFactor/:id", requireAdminPermission("admins", "update"), a.resetTwoFactor)
 
 	g.POST("/add", requireAdminPermission("admins", "create"), a.add)
 	g.POST("/update/:id", requireAdminPermission("admins", "update"), a.update)
@@ -48,14 +61,15 @@ func (a *AdminController) current(c *gin.Context) {
 	}
 
 	jsonObj(c, gin.H{
-		"id":          user.Id,
-		"username":    user.Username,
-		"status":      user.Status,
-		"roleId":      user.RoleId,
-		"dataLimit":   user.DataLimit,
-		"usedBytes":   user.UsedBytes,
-		"permissions": role.PermissionsJSON,
-		"limits":      role.LimitsJSON,
+		"id":              user.Id,
+		"username":        user.Username,
+		"status":          user.Status,
+		"roleId":          user.RoleId,
+		"dataLimit":       user.DataLimit,
+		"usedBytes":       user.UsedBytes,
+		"twoFactorEnable": user.TwoFactorEnable,
+		"permissions":     role.PermissionsJSON,
+		"limits":          role.LimitsJSON,
 		"role": gin.H{
 			"id":          role.Id,
 			"name":        role.Name,
@@ -65,6 +79,61 @@ func (a *AdminController) current(c *gin.Context) {
 			"limits":      role.LimitsJSON,
 		},
 	}, nil)
+}
+
+func (a *AdminController) enableOwnTwoFactor(c *gin.Context) {
+	user, _, ok := loginActiveAdminRole(c)
+	if !ok {
+		return
+	}
+	var form adminTwoFactorForm
+	if err := c.ShouldBindJSON(&form); err != nil {
+		jsonMsg(c, "enable two-factor", err)
+		return
+	}
+	err := a.userService.EnableTwoFactor(user.Id, form.Token, form.Code)
+	if err != nil {
+		jsonMsg(c, "enable two-factor", err)
+		return
+	}
+	refreshSessionUser(c, user.Id)
+	jsonMsg(c, "enable two-factor", nil)
+}
+
+func (a *AdminController) disableOwnTwoFactor(c *gin.Context) {
+	user, _, ok := loginActiveAdminRole(c)
+	if !ok {
+		return
+	}
+	var form adminTwoFactorForm
+	if err := c.ShouldBindJSON(&form); err != nil {
+		jsonMsg(c, "disable two-factor", err)
+		return
+	}
+	err := a.userService.DisableTwoFactor(user.Id, form.Code)
+	if err != nil {
+		jsonMsg(c, "disable two-factor", err)
+		return
+	}
+	refreshSessionUser(c, user.Id)
+	jsonMsg(c, "disable two-factor", nil)
+}
+
+func refreshSessionUser(c *gin.Context, userID int) {
+	var updated model.User
+	if err := database.GetDB().Where("id = ?", userID).First(&updated).Error; err != nil {
+		return
+	}
+	_ = session.SetLoginUser(c, &updated)
+}
+
+func (a *AdminController) resetTwoFactor(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "get"), err)
+		return
+	}
+	jsonMsg(c, "reset two-factor", a.userService.ResetTwoFactor(id))
 }
 
 func (a *AdminController) list(c *gin.Context) {

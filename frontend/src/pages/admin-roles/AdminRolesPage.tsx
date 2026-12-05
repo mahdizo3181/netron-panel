@@ -114,7 +114,7 @@ function defaultPermissions(): PermissionRoot {
   return {
     users: { read: 'own', create: false, update: 'own', delete: 'own', reset_usage: 'own' },
     admins: { read: false, create: false, update: false, delete: false, reset_usage: false },
-    inbounds: { read_simple: false },
+    inbounds: { read_simple: false, create: false, update: false, delete: false },
     settings: { read_general: false },
     nodes: { read: false },
   };
@@ -436,23 +436,76 @@ export default function AdminRolesPage() {
                 type="inner"
                 style={{ marginTop: 12 }}
               >
-                <Checkbox
-                  disabled={matrixReadOnly || sensitiveReadOnly}
-                  checked={!!permissions.inbounds?.read_simple}
-                  onChange={(e) =>
-                    setFormValues((prev) => ({
-                      ...prev,
-                      permissions: setBool(
-                        prev.permissions,
-                        'inbounds',
-                        'read_simple',
-                        e.target.checked,
-                      ),
-                    }))
-                  }
-                >
-                  {t('pages.adminRoles.inboundsReadSimple')}
-                </Checkbox>
+                <Space direction="vertical" size={4}>
+                  <Checkbox
+                    disabled={matrixReadOnly || sensitiveReadOnly}
+                    checked={!!permissions.inbounds?.read_simple}
+                    onChange={(e) =>
+                      setFormValues((prev) => ({
+                        ...prev,
+                        permissions: setBool(
+                          prev.permissions,
+                          'inbounds',
+                          'read_simple',
+                          e.target.checked,
+                        ),
+                      }))
+                    }
+                  >
+                    {t('pages.adminRoles.inboundsReadSimple')}
+                  </Checkbox>
+                  <Checkbox
+                    disabled={matrixReadOnly || sensitiveReadOnly}
+                    checked={!!permissions.inbounds?.create}
+                    onChange={(e) =>
+                      setFormValues((prev) => ({
+                        ...prev,
+                        permissions: setBool(
+                          prev.permissions,
+                          'inbounds',
+                          'create',
+                          e.target.checked,
+                        ),
+                      }))
+                    }
+                  >
+                    {t('pages.adminRoles.inboundsCreate')}
+                  </Checkbox>
+                  <Checkbox
+                    disabled={matrixReadOnly || sensitiveReadOnly}
+                    checked={!!permissions.inbounds?.update}
+                    onChange={(e) =>
+                      setFormValues((prev) => ({
+                        ...prev,
+                        permissions: setBool(
+                          prev.permissions,
+                          'inbounds',
+                          'update',
+                          e.target.checked,
+                        ),
+                      }))
+                    }
+                  >
+                    {t('pages.adminRoles.inboundsUpdate')}
+                  </Checkbox>
+                  <Checkbox
+                    disabled={matrixReadOnly || sensitiveReadOnly}
+                    checked={!!permissions.inbounds?.delete}
+                    onChange={(e) =>
+                      setFormValues((prev) => ({
+                        ...prev,
+                        permissions: setBool(
+                          prev.permissions,
+                          'inbounds',
+                          'delete',
+                          e.target.checked,
+                        ),
+                      }))
+                    }
+                  >
+                    {t('pages.adminRoles.inboundsDelete')}
+                  </Checkbox>
+                </Space>
               </Card>
 
               <Card
