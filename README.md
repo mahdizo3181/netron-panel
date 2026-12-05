@@ -215,8 +215,9 @@ Contributions are welcome. Please read the [Contributing Guide](CONTRIBUTING.md)
 
 ## Community Tools (for 3x-ui)
 
-- [terraform-provider-3x-ui](https://github.com/batonogov/terraform-provider-threexui) (MIT): manage inbounds, clients and settings as code with Terraform / OpenTofu.
-- [3X-UI Manager](https://github.com/yukh975/3X-UI-Manager) (MIT): native Android client for 3x-ui.
+- [terraform-provider-3x-ui](https://github.com/batonogov/terraform-provider-threexui) (MIT): manage inbounds, clients, panel settings, and Xray configuration as code with Terraform / OpenTofu.
+- [3X-UI Manager](https://github.com/yukh975/3X-UI-Manager) (MIT): native Android client for 3x-ui — dashboard, inbounds, clients with QR sharing, nodes and multi-panel management. Available on F-Droid.
+- [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (MIT): Prometheus exporter and Grafana dashboard for 3x-ui and Xray Core — traffic throughput, active clients, open sockets, balancers, and latency health.
 
 > [!IMPORTANT]
 > This project is intended for personal use. Do not use it for illegal purposes.

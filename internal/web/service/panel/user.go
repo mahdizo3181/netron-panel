@@ -2,6 +2,7 @@ package panel
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -197,6 +198,9 @@ func (s *UserService) ResetTwoFactor(userID int) error {
 }
 
 func (s *UserService) UpdateUser(id int, username string, password string) error {
+	if len(username) > MaxUsernameLength {
+		return fmt.Errorf("username can not be longer than %d bytes", MaxUsernameLength)
+	}
 	db := database.GetDB()
 	hashedPassword, err := crypto.HashPasswordAsBcrypt(password)
 	if err != nil {
@@ -216,6 +220,8 @@ func (s *UserService) UpdateUser(id int, username string, password string) error
 func (s *UserService) UpdateFirstUser(username string, password string) error {
 	if username == "" {
 		return errors.New("username can not be empty")
+	} else if len(username) > MaxUsernameLength {
+		return fmt.Errorf("username can not be longer than %d bytes", MaxUsernameLength)
 	} else if password == "" {
 		return errors.New("password can not be empty")
 	}
@@ -261,3 +267,7 @@ func ensureUserOwnerRoleWhenUnset(user *model.User) error {
 	}
 	return nil
 }
+
+// MaxUsernameLength bounds a panel username: the login route refuses longer names before
+// logging or recording them, so no stored name may exceed it.
+const MaxUsernameLength = 256

@@ -2,6 +2,7 @@ export const keys = {
   sponsors: () => ['sponsors'] as const,
   server: {
     status: () => ['server', 'status'] as const,
+    networkInterfaces: () => ['server', 'networkInterfaces'] as const,
     fail2banStatus: () => ['server', 'fail2banStatus'] as const,
     panelUpdateInfo: () => ['server', 'panelUpdateInfo'] as const,
   },
@@ -42,6 +43,7 @@ export const keys = {
     activeInbounds: () => ['clients', 'activeInbounds'] as const,
     lastOnline: () => ['clients', 'lastOnline'] as const,
     groups: () => ['clients', 'groups'] as const,
+    usageHistory: (email: string) => ['clients', 'usageHistory', email] as const,
   },
   admins: {
     root: () => ['admins'] as const,

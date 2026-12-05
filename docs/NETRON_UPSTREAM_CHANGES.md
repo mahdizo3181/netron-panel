@@ -4,7 +4,7 @@ Rebase checklist for moving `feat/usage-multiplier` onto a new MHSanaei/3x-ui ta
 Feature code lives in new files; every upstream file below carries only a small
 hook. After a rebase, re-apply or verify each hook, then run `make verify`.
 
-Base: upstream tag `v3.11.0` (commit `c621ba90`).
+Base: upstream tag `v3.12.0` (commit `0ed4e035`).
 
 ## Upstream files modified
 

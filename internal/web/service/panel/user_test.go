@@ -3,6 +3,7 @@ package panel
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -205,5 +206,68 @@ func TestEnableDisableResetTwoFactor(t *testing.T) {
 	}
 	if err := db.First(&loaded, user.Id).Error; err != nil || loaded.TwoFactorEnable || loaded.TwoFactorToken != "" {
 		t.Fatalf("after reset: %#v err=%v", loaded, err)
+	}
+}
+
+// The login route refuses names over MaxUsernameLength unread, so storing one would lock
+// the admin out of their own panel.
+func TestUserSettersRefuseNamesTheLoginRouteRefuses(t *testing.T) {
+	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+	svc := &UserService{}
+	if err := svc.UpdateFirstUser("admin", "s3cret-Pass"); err != nil {
+		t.Fatalf("UpdateFirstUser: %v", err)
+	}
+	var user model.User
+	if err := database.GetDB().First(&user).Error; err != nil {
+		t.Fatalf("load user: %v", err)
+	}
+	long := strings.Repeat("a", MaxUsernameLength+1)
+	if err := svc.UpdateFirstUser(long, "s3cret-Pass"); err == nil {
+		t.Fatal("UpdateFirstUser stored a name the login route refuses")
+	}
+	if err := svc.UpdateUser(user.Id, long, "s3cret-Pass"); err == nil {
+		t.Fatal("UpdateUser stored a name the login route refuses")
+	}
+	var stored model.User
+	if err := database.GetDB().First(&stored, user.Id).Error; err != nil || stored.Username != "admin" {
+		t.Fatalf("stored username = %q (%v), want it unchanged", stored.Username, err)
+	}
+}
+
+// A stored 2FA secret in a form gotp cannot decode made every login panic (HTTP 500).
+func TestCheckUserTwoFactorSecretForms(t *testing.T) {
+	cases := []struct {
+		name, stored, codeSecret string
+		want                     bool
+	}{
+		{"canonical", "JBSWY3DPEHPK3PXP", "JBSWY3DPEHPK3PXP", true},
+		{"lower case", "jbswy3dpehpk3pxp", "JBSWY3DPEHPK3PXP", true},
+		{"not base32", "totp-secret", "JBSWY3DPEHPK3PXP", false},
+		{"empty secret", "", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
+			svc := &UserService{}
+			if err := svc.UpdateFirstUser("admin", "s3cret-Pass"); err != nil {
+				t.Fatalf("UpdateFirstUser: %v", err)
+			}
+			if err := database.GetDB().Model(&model.User{}).
+				Where("username = ?", "admin").
+				Updates(map[string]any{
+					"two_factor_enable": true,
+					"two_factor_token":  tc.stored,
+				}).Error; err != nil {
+				t.Fatal(err)
+			}
+			code := ""
+			if tc.codeSecret != "" {
+				code = gotp.NewDefaultTOTP(tc.codeSecret).AtTime(time.Now())
+			}
+			user, err := svc.CheckUser("admin", "s3cret-Pass", code)
+			if got := err == nil && user != nil; got != tc.want {
+				t.Fatalf("CheckUser with stored secret %q: ok = %v (%v), want %v", tc.stored, got, err, tc.want)
+			}
+		})
 	}
 }
