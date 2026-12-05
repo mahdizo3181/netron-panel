@@ -853,7 +853,7 @@ func (j *CheckClientIpJob) disconnectClientTemporarily(inbound *model.Inbound, c
 	// the core only after they commit, so one this check misses removes the user itself.
 	if !j.clientStillServed(inbound.Id, clientEmail) {
 		logger.Infof("[LIMIT_IP] Removing %s again: disabled or removed during its temporary disconnect", clientEmail)
-		if err := xrayAPI.RemoveUser(inbound.Tag, clientEmail); err != nil {
+		if err := xrayAPI.RemoveUser(inbound.Tag, xrayEmail); err != nil {
 			logger.Warningf("[LIMIT_IP] Failed to remove user %s again: %v", clientEmail, err)
 		}
 	}

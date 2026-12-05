@@ -134,10 +134,12 @@ func (j *NodeTrafficSyncJob) Run() {
 	var wg sync.WaitGroup
 	var activeMu sync.Mutex
 	var activeEmails []string
+	syncing := false
 	for _, n := range nodes {
 		if !n.Enable || n.Status != "online" {
 			continue
 		}
+		syncing = true
 		wg.Add(1)
 		sem <- struct{}{}
 		n := n
@@ -153,9 +155,18 @@ func (j *NodeTrafficSyncJob) Run() {
 	}
 	wg.Wait()
 
-	_, clientsDisabled, err := j.inboundService.AddTraffic(nil, nil)
+	_, clientsDisabled, err := j.inboundService.MaintainDepletedClients()
 	if err != nil {
 		logger.Warning("node traffic sync: depletion check failed:", err)
+	}
+	// The usage SUM is the same shape as a dashboard stat query. Run it only
+	// once a node is online; an idle tick has no new bytes to attribute.
+	if syncing {
+		if _, adminOff, adminErr := j.inboundService.SyncAndEnforceAdminUsageLimits(); adminErr != nil {
+			logger.Warning("node traffic sync: admin quota enforcement failed:", adminErr)
+		} else if adminOff {
+			clientsDisabled = true
+		}
 	}
 	if clientsDisabled {
 		j.xrayService.ApplyPendingDepletionRestart()

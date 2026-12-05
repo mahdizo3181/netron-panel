@@ -32,5 +32,5 @@ func (s *InboundService) AddXrayTrafficBatch(batchID string, traffics []*xray.Tr
 			return err
 		}
 		return (&outbound.OutboundService{}).AddTrafficTx(tx, traffics)
-	})
+	}, true)
 }

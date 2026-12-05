@@ -28,10 +28,16 @@ const depletedClientsClause = "reset = 0 and reset_day = 0 and reset_weekday = 0
 func (s *InboundService) AddTraffic(inboundTraffics []*xray.Traffic, clientTraffics []*xray.ClientTraffic) (bool, bool, error) {
 	return s.addTraffic(func(tx *gorm.DB) error {
 		return s.accountInboundTraffic(tx, inboundTraffics, clientTraffics)
-	})
+	}, true)
 }
 
-func (s *InboundService) addTraffic(account func(*gorm.DB) error) (needRestart bool, clientsDisabled bool, err error) {
+// MaintainDepletedClients is the periodic enable/disable sweep without the admin-usage aggregate.
+// Node sync runs that aggregate only after a node is online; an idle tick must not scan every client.
+func (s *InboundService) MaintainDepletedClients() (bool, bool, error) {
+	return s.addTraffic(func(*gorm.DB) error { return nil }, false)
+}
+
+func (s *InboundService) addTraffic(account func(*gorm.DB) error, syncAdminQuota bool) (needRestart bool, clientsDisabled bool, err error) {
 	var disabledNodeIDs []int
 	var remotePlans []trafficInboundUpdatePlan
 	var renewed []string
@@ -45,7 +51,7 @@ func (s *InboundService) addTraffic(account func(*gorm.DB) error) (needRestart b
 		// safeApply can recover a panic during maintenance after accounting committed.
 		committed = true
 		var inner error
-		needRestart, clientsDisabled, disabledNodeIDs, remotePlans, renewed, inner = s.maintainTrafficLocked()
+		needRestart, clientsDisabled, disabledNodeIDs, remotePlans, renewed, inner = s.maintainTrafficLocked(syncAdminQuota)
 		return inner
 	})
 	if err != nil {
@@ -71,7 +77,7 @@ func (s *InboundService) accountInboundTraffic(tx *gorm.DB, inboundTraffics []*x
 	return s.addClientTraffic(tx, clientTraffics)
 }
 
-func (s *InboundService) maintainTrafficLocked() (bool, bool, []int, []trafficInboundUpdatePlan, []string, error) {
+func (s *InboundService) maintainTrafficLocked(syncAdminQuota bool) (bool, bool, []int, []trafficInboundUpdatePlan, []string, error) {
 	var (
 		needRestart          bool
 		clientsDisabled      bool
@@ -116,12 +122,14 @@ func (s *InboundService) maintainTrafficLocked() (bool, bool, []int, []trafficIn
 		return false, false, nil, nil, nil, err
 	}
 	needRestart = needRestart || s.applyTrafficMutationBatch(batch)
-	if adminRestart, adminOff, adminErr := s.SyncAndEnforceAdminUsageLimits(); adminErr != nil {
-		logger.Warning("admin quota enforcement failed:", adminErr)
-	} else {
-		needRestart = needRestart || adminRestart
-		if adminOff {
-			clientsDisabled = true
+	if syncAdminQuota {
+		if adminRestart, adminOff, adminErr := s.SyncAndEnforceAdminUsageLimits(); adminErr != nil {
+			logger.Warning("admin quota enforcement failed:", adminErr)
+		} else {
+			needRestart = needRestart || adminRestart
+			if adminOff {
+				clientsDisabled = true
+			}
 		}
 	}
 	if clientsDisabled {

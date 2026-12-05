@@ -1,11 +1,12 @@
 package controller
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gin-contrib/sessions"
@@ -64,26 +65,36 @@ func TestLoginNeedTwoFactorDoesNotBlockOperatorWithout2FA(t *testing.T) {
 	engine.Use(sessions.Sessions("3x-ui", cookie.NewStore([]byte("01234567890123456789012345678901"))))
 	NewIndexController(engine.Group("/"))
 
-	csrfReq := httptest.NewRequest(http.MethodGet, "/csrf-token", nil)
-	csrfRec := httptest.NewRecorder()
-	engine.ServeHTTP(csrfRec, csrfReq)
-	var csrfBody struct {
-		Success bool   `json:"success"`
-		Obj     string `json:"obj"`
+	var cookies []*http.Cookie
+	var csrfToken string
+	fetchCSRF := func() {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/csrf-token", nil)
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		var body struct {
+			Success bool   `json:"success"`
+			Obj     string `json:"obj"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || !body.Success || body.Obj == "" {
+			t.Fatalf("csrf: %s", rec.Body.String())
+		}
+		csrfToken = body.Obj
+		if set := rec.Result().Cookies(); len(set) > 0 {
+			cookies = set
+		}
 	}
-	if err := json.Unmarshal(csrfRec.Body.Bytes(), &csrfBody); err != nil || !csrfBody.Success || csrfBody.Obj == "" {
-		t.Fatalf("csrf: %s", csrfRec.Body.String())
-	}
-	cookies := csrfRec.Result().Cookies()
+	fetchCSRF()
 
 	postLogin := func(username, password, code string) map[string]any {
 		t.Helper()
-		payload, _ := json.Marshal(map[string]string{
-			"username": username, "password": password, "twoFactorCode": code,
-		})
-		req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(payload))
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set(session.CSRFHeaderName, csrfBody.Obj)
+		form := url.Values{"username": {username}, "password": {password}, "twoFactorCode": {code}}
+		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set(session.CSRFHeaderName, csrfToken)
 		for _, c := range cookies {
 			req.AddCookie(c)
 		}
@@ -95,6 +106,10 @@ func TestLoginNeedTwoFactorDoesNotBlockOperatorWithout2FA(t *testing.T) {
 		var out map[string]any
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 			t.Fatalf("decode login: %v body=%s", err, rec.Body.String())
+		}
+		// A successful login clears the anonymous session, CSRF token included.
+		if success, _ := out["success"].(bool); success {
+			fetchCSRF()
 		}
 		return out
 	}

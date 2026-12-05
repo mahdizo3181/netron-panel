@@ -143,13 +143,39 @@ func TestStockDatabaseMigratesLosslesslyAndMultiplierStaysOff(t *testing.T) {
 				got := dumpColumns(t, after, table, cols)
 				if table == "settings" || table == "history_of_seeders" {
 					// Startup may add default keys and newer seeder records; every stock row must stay.
+					// SessionSecretRotation drops the pre-upgrade cookie secret once; GetSecret redraws it later.
 					have := map[string]bool{}
 					for _, r := range got {
 						have[r] = true
 					}
 					for _, r := range want {
+						if table == "settings" && sessionSecretRow(r) {
+							if have[r] {
+								t.Errorf("pre-upgrade session secret was kept: %s", maskSecret(r))
+							}
+							continue
+						}
 						if !have[r] {
 							t.Errorf("settings row lost or changed: %s", maskSecret(r))
+						}
+					}
+					if table == "settings" {
+						for _, r := range got {
+							if sessionSecretRow(r) {
+								t.Errorf("migrate rewrote the session secret instead of dropping it: %s", maskSecret(r))
+							}
+						}
+					}
+					if table == "history_of_seeders" {
+						rotated := false
+						for _, r := range got {
+							if strings.Contains(r, "SessionSecretRotation") {
+								rotated = true
+								break
+							}
+						}
+						if !rotated {
+							t.Error("SessionSecretRotation did not run")
 						}
 					}
 					continue
@@ -210,6 +236,11 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+func sessionSecretRow(row string) bool {
+	parts := strings.Split(row, "|")
+	return len(parts) >= 2 && parts[1] == "'secret'"
 }
 
 func maskSecret(row string) string {

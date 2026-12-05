@@ -31,6 +31,18 @@ func multNodePanel(t *testing.T, advertise *bool) *model.Node {
 		defer usagemult.SetActive(prev)
 		middleware.ConfigEnvelopeMiddleware()(c)
 	})
+	// v3.12 serves revisioned snapshots as an object. An empty array is the legacy list shape.
+	engine.GET("/panel/api/inbounds/trafficSnapshot", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"success": true, "obj": gin.H{
+			"version": 1, "revision": "1",
+			"structure":      gin.H{"inbounds": []any{}, "attachments": []any{}},
+			"inboundTraffic": []any{},
+			"clients":        []any{},
+			"onlineEmails":   []any{},
+			"onlineTree":     gin.H{},
+			"lastOnlineMap":  gin.H{},
+		}})
+	})
 	engine.NoRoute(func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"success": true, "obj": []any{}}) })
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/usagemult"
@@ -22,7 +23,17 @@ func TestDisconnectClientTemporarilyUsesStatEmail(t *testing.T) {
 	t.Cleanup(func() { usagemult.SetActive(false) })
 
 	const email = "ip-limit-mult@x"
-	inbound := &model.Inbound{Id: 31, Protocol: model.VLESS, Tag: "ip-limit-mult", Settings: `{"clients":[]}`}
+	inbound := &model.Inbound{Id: 31, Protocol: model.VLESS, Tag: "ip-limit-mult", Enable: true, Port: 31431, Settings: `{"clients":[]}`}
+	if err := database.GetDB().Create(inbound).Error; err != nil {
+		t.Fatal(err)
+	}
+	client := &model.ClientRecord{Email: email, Enable: true}
+	if err := database.GetDB().Create(client).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := database.GetDB().Create(&model.ClientInbound{ClientId: client.Id, InboundId: inbound.Id}).Error; err != nil {
+		t.Fatal(err)
+	}
 	stat := usagemult.StatEmail(inbound.Id, email)
 	apiPort := xraytest.StartCore(t, xraytest.VlessInbound(t, inbound.Tag, stat))
 

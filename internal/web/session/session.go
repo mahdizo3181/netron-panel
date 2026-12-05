@@ -44,13 +44,27 @@ func SetAPIAuthUser(c *gin.Context, user *model.User) {
 	c.Set(apiAuthUserKey, user)
 }
 
+// sessionStore is sessions.Default without the panic. Bearer routes that also
+// accept a browser session are mounted with no session middleware installed.
+func sessionStore(c *gin.Context) (sessions.Session, bool) {
+	v, ok := c.Get(sessions.DefaultKey)
+	if !ok || v == nil {
+		return nil, false
+	}
+	s, ok := v.(sessions.Session)
+	return s, ok
+}
+
 func GetLoginUser(c *gin.Context) *model.User {
 	if v, ok := c.Get(apiAuthUserKey); ok {
 		if u, ok2 := v.(*model.User); ok2 {
 			return u
 		}
 	}
-	s := sessions.Default(c)
+	s, ok := sessionStore(c)
+	if !ok {
+		return nil
+	}
 	obj := s.Get(loginUserKey)
 	if obj == nil {
 		return nil

@@ -369,7 +369,7 @@ func (s *SubService) loadRemarkSettings(settings service.SubscriptionRenderSetti
 	if settings.InfoNodeEnabled {
 		s.subInfoNodeEnable = true
 	}
-	s.subInfoNodeLinkType, _ = s.settingService.GetSubInfoNodeLinkType()
+	s.subInfoNodeLinkType = settings.InfoNodeLinkType
 	if settings.ExpiredTemplate != "" {
 		s.subExpiredTemplate = settings.ExpiredTemplate
 	}
