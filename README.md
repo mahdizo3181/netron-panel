@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>A 3x-ui fork with per-inbound traffic multipliers and one shared quota per client.</b>
+  <b>Multi-admin Xray panel on 3x-ui — roles, scoped clients, per-user 2FA, and per-inbound billing.</b>
 </p>
 
 <p align="center">
@@ -21,12 +21,21 @@
   English · <a href="README.fa_IR.md">فارسی</a>
 </p>
 
-**netron-panel** is a web control panel for [Xray-core](https://github.com/XTLS/Xray-core) servers. It is a fork of [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) (base: `v3.11.0`) and keeps everything 3x-ui offers: multi-protocol inbounds, per-client quotas, multi-node, subscriptions, bots and an API. On top of that it adds the features below.
+**netron-panel** is a web control panel for [Xray-core](https://github.com/XTLS/Xray-core) servers. It is a fork of [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) (base: `v3.12.0`) and keeps everything 3x-ui offers: multi-protocol inbounds, per-client quotas, multi-node, subscriptions, bots and an API. On top of that it adds the features below.
 
 > [!NOTE]
 > netron-panel is released under the same [GPL-3.0](LICENSE) license as the original. All credit for 3X-UI goes to [MHSanaei](https://github.com/MHSanaei) and its contributors. The upstream files this fork touches are listed in [docs/NETRON_UPSTREAM_CHANGES.md](docs/NETRON_UPSTREAM_CHANGES.md).
 
 ## What netron-panel adds
+
+### Panel admins, roles, and per-user 2FA
+
+Heimdall-style panel accounts on top of the single owner login:
+
+- **Roles:** owner, administrator, and operator (reseller-style), each with a JSON permission map. Owners bypass checks; other roles need named permissions such as `inbounds.create` / `update` / `delete`.
+- **Scoped clients:** non-owner admins only see and manage the clients they own. Optional per-admin data quotas; usage shows in the sidebar next to account actions.
+- **Per-user 2FA (TOTP):** each admin enrolls their own authenticator. Login returns `needTwoFactor` after a correct password without counting that step as a failed login. Owners/admins with `admins.update` can reset another account’s 2FA. API bearer tokens are unchanged.
+- **Inbound gates in the UI:** Add Inbound and the matching command-palette action stay hidden without create permission.
 
 ### Per-inbound usage multiplier, one shared quota
 
@@ -68,10 +77,10 @@ On Ubuntu/Debian (amd64 or arm64), as root:
 bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh)
 ```
 
-To install a specific release, append its tag (e.g. `v3.11.0-netron.5`):
+To install a specific release, append its tag (e.g. `v3.12.0-netron.1`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh) v3.11.0-netron.5
+bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh) v3.12.0-netron.1
 ```
 
 netron-panel has no rolling dev build. During installation a random username, password and access path are generated. Afterwards run `x-ui` to open the management menu: start/stop the service, view or reset credentials, manage SSL certificates and more.
@@ -107,25 +116,12 @@ The installer also runs **non-interactively** for cloud-init. Set `XUI_NONINTERA
 <details>
 <summary>Click to expand</summary>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./media/01-overview-dark.png">
-  <img alt="Overview" src="./media/01-overview-light.png">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./media/02-add-inbound-dark.png">
-  <img alt="Inbounds" src="./media/02-add-inbound-light.png">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./media/03-add-client-dark.png">
-  <img alt="Add client" src="./media/03-add-client-light.png">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./media/05-add-nodes-dark.png">
-  <img alt="Nodes" src="./media/05-add-nodes-light.png">
-</picture>
+<p align="center"><img alt="Overview" src="./media/01-overview-light.png" width="900"></p>
+<p align="center"><img alt="Panel admins" src="./media/09-admins-light.png" width="900"></p>
+<p align="center"><img alt="Admin roles" src="./media/10-admin-roles-light.png" width="900"></p>
+<p align="center"><img alt="Per-user 2FA" src="./media/11-security-2fa-light.png" width="900"></p>
+<p align="center"><img alt="Inbound usage multiplier" src="./media/02-add-inbound-light.png" width="900"></p>
+<p align="center"><img alt="Clients" src="./media/03-add-client-light.png" width="900"></p>
 
 </details>
 

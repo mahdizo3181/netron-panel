@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <b>فورکی از 3x-ui با ضریب مصرف برای هر اینباند و یک سهمیه‌ی مشترک برای هر کلاینت</b>
+  <b>پنل چندادمین روی 3x-ui — نقش‌ها، کلاینت‌های محدود به مالک، ۲FA برای هر کاربر، و صورتحساب بر اساس اینباند</b>
 </p>
 
 <p align="center">
@@ -21,12 +21,21 @@
   <a href="README.md">English</a> · فارسی
 </p>
 
-**netron-panel** یک پنل وب برای مدیریت سرورهای [Xray-core](https://github.com/XTLS/Xray-core) است. این پروژه فورکی از [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) (نسخه‌ی پایه `v3.11.0`) است و همه‌ی امکانات 3x-ui (اینباند چندپروتکلی، سهمیه‌ی کلاینت، چندنودی، اشتراک، ربات و API) را حفظ می‌کند و موارد زیر را به آن اضافه می‌کند.
+**netron-panel** یک پنل وب برای مدیریت سرورهای [Xray-core](https://github.com/XTLS/Xray-core) است. این پروژه فورکی از [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) (نسخه‌ی پایه `v3.12.0`) است و همه‌ی امکانات 3x-ui (اینباند چندپروتکلی، سهمیه‌ی کلاینت، چندنودی، اشتراک، ربات و API) را حفظ می‌کند و موارد زیر را به آن اضافه می‌کند.
 
 > [!NOTE]
 > netron-panel با همان مجوز [GPL-3.0](LICENSE) منتشر می‌شود. تمام اعتبار 3X-UI متعلق به [MHSanaei](https://github.com/MHSanaei) و مشارکت‌کنندگان آن است. فایل‌های upstream که این فورک تغییر داده در [docs/NETRON_UPSTREAM_CHANGES.md](docs/NETRON_UPSTREAM_CHANGES.md) فهرست شده‌اند.
 
 ## netron-panel چه چیزی اضافه می‌کند
+
+### ادمین‌های پنل، نقش‌ها و ۲FA برای هر کاربر
+
+حساب‌های پنل به‌سبک Heimdall روی لاگین مالک:
+
+- **نقش‌ها:** owner، administrator و operator (شبیه ریسلر)، هر کدام با نقشه‌ی دسترسی JSON. مالک از چک‌ها رد می‌شود؛ بقیه برای کارهایی مثل ساخت/ویرایش/حذف اینباند به مجوزهای نام‌دار نیاز دارند.
+- **کلاینت‌های محدود به مالک:** ادمین‌های غیرمالک فقط کلاینت‌های خودشان را می‌بینند و مدیریت می‌کنند. سهمیه‌ی دادهٔ اختیاری برای هر ادمین؛ مصرف کنار اکانت در سایدبار دیده می‌شود.
+- **۲FA برای هر کاربر (TOTP):** هر ادمین authenticator خودش را ثبت می‌کند. بعد از رمز درست، لاگین `needTwoFactor` برمی‌گرداند بدون اینکه آن مرحله ورود ناموفق حساب شود. مالک/ادمینی با `admins.update` می‌تواند ۲FA حساب دیگری را ریست کند. توکن‌های API bearer تغییر نمی‌کنند.
+- **محدودیت اینباند در UI:** بدون مجوز create، دکمه‌ی Add Inbound و اکشن command palette مخفی می‌مانند.
 
 ### ضریب مصرف برای هر اینباند، با یک سهمیه‌ی مشترک
 
@@ -68,15 +77,29 @@
 bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh)
 ```
 
-برای نصب یک نسخه‌ی مشخص، تگ آن را اضافه کنید (مثلاً `v3.11.0-netron.5`):
+برای نصب یک نسخه‌ی مشخص، تگ آن را اضافه کنید (مثلاً `v3.12.0-netron.1`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh) v3.11.0-netron.5
+bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh) v3.12.0-netron.1
 ```
 
 حین نصب، نام کاربری، رمز عبور و مسیر دسترسی تصادفی ساخته می‌شود. بعد از نصب، دستور `x-ui` منوی مدیریت را باز می‌کند (شروع/توقف سرویس، مشاهده یا ریست اطلاعات ورود، مدیریت SSL و غیره).
 
 برای استفاده‌ی عمومی از پنل (اینباند، کلاینت، مسیریابی، API) مستندات upstream در [docs.sanaei.dev](https://docs.sanaei.dev/fa) همچنان معتبر است، مگر در مواردی که این README یا مستندات netron چیز دیگری بگوید.
+
+## اسکرین‌شات‌ها
+
+<details>
+<summary>برای دیدن کلیک کنید</summary>
+
+<p align="center"><img alt="نمای کلی" src="./media/01-overview-light.png" width="900"></p>
+<p align="center"><img alt="ادمین‌های پنل" src="./media/09-admins-light.png" width="900"></p>
+<p align="center"><img alt="نقش‌های ادمین" src="./media/10-admin-roles-light.png" width="900"></p>
+<p align="center"><img alt="۲FA برای هر کاربر" src="./media/11-security-2fa-light.png" width="900"></p>
+<p align="center"><img alt="ضریب مصرف اینباند" src="./media/02-add-inbound-light.png" width="900"></p>
+<p align="center"><img alt="کلاینت‌ها" src="./media/03-add-client-light.png" width="900"></p>
+
+</details>
 
 ## پایگاه داده
 
