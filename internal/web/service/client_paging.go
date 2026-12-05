@@ -19,25 +19,25 @@ import (
 // so the list payload stays compact even when the panel manages thousands
 // of clients. Modals that need the full record still call /get/:email.
 type ClientSlim struct {
-	Email             string              `json:"email" example:"alice@example.com"`
-	SubID             string              `json:"subId" example:"abcd1234"`
-	OwnerAdminId      int                 `json:"ownerAdminId" example:"2"`
-	OwnerAdminUsername string             `json:"ownerAdminUsername" example:"reseller1"`
-	Enable       bool                `json:"enable" example:"true"`
-	TotalGB      int64               `json:"totalGB" example:"53687091200"`
-	ExpiryTime   int64               `json:"expiryTime" example:"1735689600000"`
-	LimitIP      int                 `json:"limitIp" example:"0"`
-	LimitHwid    int                 `json:"limitHwid" example:"0"`
-	Reset        int                 `json:"reset" example:"0"`
-	ResetDay     int                 `json:"resetDay" example:"0"`
-	ResetWeekday int                 `json:"resetWeekday" example:"0"`
-	ResetMax     int                 `json:"resetMax" example:"0"`
-	Group        string              `json:"group,omitempty" example:"staff"`
-	Comment      string              `json:"comment,omitempty" example:"Primary device"`
-	InboundIds   []int               `json:"inboundIds" example:"[3,5]"`
-	Traffic      *xray.ClientTraffic `json:"traffic,omitempty"`
-	CreatedAt    int64               `json:"createdAt" example:"1735000000000"`
-	UpdatedAt    int64               `json:"updatedAt" example:"1735100000000"`
+	Email              string              `json:"email" example:"alice@example.com"`
+	SubID              string              `json:"subId" example:"abcd1234"`
+	OwnerAdminId       int                 `json:"ownerAdminId" example:"2"`
+	OwnerAdminUsername string              `json:"ownerAdminUsername" example:"reseller1"`
+	Enable             bool                `json:"enable" example:"true"`
+	TotalGB            int64               `json:"totalGB" example:"53687091200"`
+	ExpiryTime         int64               `json:"expiryTime" example:"1735689600000"`
+	LimitIP            int                 `json:"limitIp" example:"0"`
+	LimitHwid          int                 `json:"limitHwid" example:"0"`
+	Reset              int                 `json:"reset" example:"0"`
+	ResetDay           int                 `json:"resetDay" example:"0"`
+	ResetWeekday       int                 `json:"resetWeekday" example:"0"`
+	ResetMax           int                 `json:"resetMax" example:"0"`
+	Group              string              `json:"group,omitempty" example:"staff"`
+	Comment            string              `json:"comment,omitempty" example:"Primary device"`
+	InboundIds         []int               `json:"inboundIds" example:"[3,5]"`
+	Traffic            *xray.ClientTraffic `json:"traffic,omitempty"`
+	CreatedAt          int64               `json:"createdAt" example:"1735000000000"`
+	UpdatedAt          int64               `json:"updatedAt" example:"1735100000000"`
 }
 
 // ClientPageParams are the query params accepted by /panel/api/clients/list/paged.
@@ -91,21 +91,21 @@ type ClientPageResponse struct {
 // popovers without shipping the full client array. The counters are exact;
 // the lists stop at clientSummaryEmailCap entries and only back the popovers.
 type ClientsSummary struct {
-	Total         int      `json:"total" example:"2000"`
-	Active        int      `json:"active" example:"1850"`
-	OnlineCount   int      `json:"onlineCount" example:"1"`
-	DepletedCount int      `json:"depletedCount" example:"0"`
-	ExpiringCount int      `json:"expiringCount" example:"0"`
-	DeactiveCount int      `json:"deactiveCount" example:"150"`
-	Online        []string `json:"online" example:"[\"alice@example.com\"]"`
-	Depleted      []string `json:"depleted" example:"[]"`
-	Expiring      []string `json:"expiring" example:"[]"`
-	Deactive          []string `json:"deactive" example:"[\"bob@example.com\"]"`
-	TrafficUp         int64    `json:"trafficUp" example:"1048576"`
-	TrafficDown       int64    `json:"trafficDown" example:"2097152"`
-	TrafficUsed       int64    `json:"trafficUsed" example:"3145728"`
-	TrafficTotal      int64    `json:"trafficTotal" example:"10737418240"`
-	TrafficRemaining  int64    `json:"trafficRemaining" example:"10734272512"`
+	Total            int      `json:"total" example:"2000"`
+	Active           int      `json:"active" example:"1850"`
+	OnlineCount      int      `json:"onlineCount" example:"1"`
+	DepletedCount    int      `json:"depletedCount" example:"0"`
+	ExpiringCount    int      `json:"expiringCount" example:"0"`
+	DeactiveCount    int      `json:"deactiveCount" example:"150"`
+	Online           []string `json:"online" example:"[\"alice@example.com\"]"`
+	Depleted         []string `json:"depleted" example:"[]"`
+	Expiring         []string `json:"expiring" example:"[]"`
+	Deactive         []string `json:"deactive" example:"[\"bob@example.com\"]"`
+	TrafficUp        int64    `json:"trafficUp" example:"1048576"`
+	TrafficDown      int64    `json:"trafficDown" example:"2097152"`
+	TrafficUsed      int64    `json:"trafficUsed" example:"3145728"`
+	TrafficTotal     int64    `json:"trafficTotal" example:"10737418240"`
+	TrafficRemaining int64    `json:"trafficRemaining" example:"10734272512"`
 }
 
 const (
@@ -709,8 +709,8 @@ func (q clientQuery) summary(onlines []string, total int, params ClientPageParam
 	}
 	upExpr, downExpr := q.trafficUpDownExprs()
 	if err := q.summaryBase(params).Select(
-		"COALESCE(SUM("+upExpr+"), 0) AS up,"+
-			" COALESCE(SUM("+downExpr+"), 0) AS down",
+		"COALESCE(SUM(" + upExpr + "), 0) AS up," +
+			" COALESCE(SUM(" + downExpr + "), 0) AS down",
 	).Scan(&traffic).Error; err != nil {
 		return s, err
 	}
@@ -790,21 +790,21 @@ func toClientSlim(c ClientWithAttachments, ownerNames map[int]string) ClientSlim
 		SubID:              c.SubID,
 		OwnerAdminId:       c.OwnerAdminId,
 		OwnerAdminUsername: ownerNames[c.OwnerAdminId],
-		Enable:       c.Enable,
-		TotalGB:      c.TotalGB,
-		ExpiryTime:   c.ExpiryTime,
-		LimitIP:      c.LimitIP,
-		LimitHwid:    c.LimitHwid,
-		Reset:        c.Reset,
-		ResetDay:     c.ResetDay,
-		ResetWeekday: c.ResetWeekday,
-		ResetMax:     c.ResetMax,
-		Group:        c.Group,
-		Comment:      c.Comment,
-		InboundIds:   c.InboundIds,
-		Traffic:      c.Traffic,
-		CreatedAt:    c.CreatedAt,
-		UpdatedAt:    c.UpdatedAt,
+		Enable:             c.Enable,
+		TotalGB:            c.TotalGB,
+		ExpiryTime:         c.ExpiryTime,
+		LimitIP:            c.LimitIP,
+		LimitHwid:          c.LimitHwid,
+		Reset:              c.Reset,
+		ResetDay:           c.ResetDay,
+		ResetWeekday:       c.ResetWeekday,
+		ResetMax:           c.ResetMax,
+		Group:              c.Group,
+		Comment:            c.Comment,
+		InboundIds:         c.InboundIds,
+		Traffic:            c.Traffic,
+		CreatedAt:          c.CreatedAt,
+		UpdatedAt:          c.UpdatedAt,
 	}
 }
 

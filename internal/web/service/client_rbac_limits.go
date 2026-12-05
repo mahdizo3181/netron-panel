@@ -17,16 +17,16 @@ const (
 )
 
 type adminRoleClientLimits struct {
-	MaxUsersSet     bool
-	MaxUsers        int64
-	MinDataLimitSet bool
-	MinDataLimit    int64
-	MaxDataLimitSet bool
-	MaxDataLimit    int64
+	MaxUsersSet      bool
+	MaxUsers         int64
+	MinDataLimitSet  bool
+	MinDataLimit     int64
+	MaxDataLimitSet  bool
+	MaxDataLimit     int64
 	MinExpireDaysSet bool
-	MinExpireDays   int64
+	MinExpireDays    int64
 	MaxExpireDaysSet bool
-	MaxExpireDays   int64
+	MaxExpireDays    int64
 }
 
 func positiveInt64RoleLimit(v any) (int64, bool) {

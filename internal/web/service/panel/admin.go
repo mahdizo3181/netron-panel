@@ -370,14 +370,14 @@ func (s *AdminService) Update(id int, payload AdminPayload) (*AdminView, error) 
 	}
 
 	updates := map[string]any{
-		"username":             username,
-		"role_id":              payload.RoleId,
-		"status":               status,
-		"data_limit":           payload.DataLimit,
-		"profile_title":        strings.TrimSpace(payload.ProfileTitle),
-		"support_url":          strings.TrimSpace(payload.SupportURL),
-		"subscription_domain":  strings.TrimSpace(payload.SubscriptionDomain),
-		"telegram_id":          strings.TrimSpace(payload.TelegramID),
+		"username":            username,
+		"role_id":             payload.RoleId,
+		"status":              status,
+		"data_limit":          payload.DataLimit,
+		"profile_title":       strings.TrimSpace(payload.ProfileTitle),
+		"support_url":         strings.TrimSpace(payload.SupportURL),
+		"subscription_domain": strings.TrimSpace(payload.SubscriptionDomain),
+		"telegram_id":         strings.TrimSpace(payload.TelegramID),
 	}
 	if payload.PermissionOverrides != nil {
 		overridesJSON, overridesErr := marshalPermissionOverrides(payload.PermissionOverrides)
