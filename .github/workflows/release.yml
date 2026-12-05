@@ -226,7 +226,10 @@ jobs:
           else
             notes_args=(--notes "$notes")
           fi
+          # An existing draft (e.g. a prior failed/aborted tag) must get the
+          # current notes and be published — upload-only leaves stale draft text.
           if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "netron-panel ${TAG}" "${notes_args[@]}" --draft=false "${kind[@]}"
             gh release upload "$TAG" dist/* --clobber
           else
             gh release create "$TAG" dist/* --verify-tag --title "netron-panel ${TAG}" "${notes_args[@]}" "${kind[@]}"
