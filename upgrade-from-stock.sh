@@ -303,6 +303,10 @@ gather_facts() {
     if [[ "${CMD}" == to-stock && "${RUNNING}" == yes ]]; then
         verify_active_database || die "Running database differs from service configuration or cannot be verified." "${EX_REFUSED}"
     fi
+    read_database_facts
+}
+
+read_database_facts() {
     if [[ -n "${PG_DSN}" || ( "${ENGINE}" == "sqlite" && "${HAVE_SQLITE}" == "yes" && -f "${DB_FILE}" ) ]]; then
         PORT="$(setting webPort 2053)"
         BASE_PATH="$(setting webBasePath /)"
@@ -424,7 +428,7 @@ state_line() { echo "STATE=${STATE}"; }
 # ---------------------------------------------------------------- helpers
 
 die() {
-    err "$*"
+    err "$1"
     exit "${2:-1}"
 }
 
@@ -831,7 +835,8 @@ health_check() {
             HEALTH_REASON="the panel logged a startup/migration error (${logfile})"
             return 1
         fi
-        starts="$(grep -c "Starting x-ui ${NEW_VERSION}" <<< "${journal}" || true)"
+        # Stock 3.12.0 and Netron 3.12.0-netron.N can start within the same journal second.
+        starts="$(grep -F "Starting x-ui ${NEW_VERSION}" <<< "${journal}" | awk -v v="${NEW_VERSION}" '$NF == v { n++ } END { print n+0 }' || true)"
         if [[ "${starts:-0}" -gt 1 ]]; then
             HEALTH_REASON="the panel restarted by itself (crash loop)"
             return 1
@@ -1010,13 +1015,42 @@ recommend_tmux() {
     return 0
 }
 
+ensure_sqlite_cli() {
+    [[ "${ENGINE}" == sqlite && "${HAVE_SQLITE}" != yes ]] || return 0
+    local install_cmd
+    if command -v apt-get >/dev/null; then
+        install_cmd=(apt-get install -y --no-install-recommends sqlite3)
+    elif command -v dnf >/dev/null; then
+        install_cmd=(dnf install -y sqlite)
+    elif command -v yum >/dev/null; then
+        install_cmd=(yum install -y sqlite)
+    elif command -v pacman >/dev/null; then
+        install_cmd=(pacman -S --needed --noconfirm sqlite)
+    elif command -v zypper >/dev/null; then
+        install_cmd=(zypper --non-interactive install sqlite3)
+    else
+        die "Install the sqlite3 CLI and rerun x-ui to-stock." "${EX_REFUSED}"
+    fi
+    confirm "SQLite detected. Install the missing sqlite3 CLI with ${install_cmd[0]}?" ||
+        die "Cancelled. No panel data changed." "${EX_DECLINED}"
+    if ! "${install_cmd[@]}"; then
+        if [[ "${install_cmd[0]}" != apt-get ]] || ! apt-get update || ! "${install_cmd[@]}"; then
+            die "Could not install sqlite3. No panel data changed." "${EX_REFUSED}"
+        fi
+    fi
+    sqlite3 -version >/dev/null || die "sqlite3 is unavailable. No panel data changed." "${EX_REFUSED}"
+    HAVE_SQLITE=yes
+    read_database_facts
+    print_report
+}
+
 # Stock has one global TOTP secret and no role checks. Never promote an operator.
 check_stock_source() {
     [[ "${STATE}" == netron && "$(version_base "${VERSION}")" == 3.12.0 ]] ||
         die "Return requires Netron 3.12.0 on native SQLite or PostgreSQL. ${REFUSE_REASON}" "${EX_REFUSED}"
     [[ "${ENGINE}" == postgres || "${HAVE_SQLITE}" == yes ]] || die "Install sqlite3 before returning to stock." "${EX_REFUSED}"
-    [[ "$(sql 'SELECT count(*) FROM users;')" == 1 ]] ||
-        die "Stock lacks Netron roles. Resolve additional admin accounts first. No accounts were removed." "${EX_REFUSED}"
+    local ids owner
+    ids="$(sql 'SELECT id FROM users ORDER BY id;')"
     local roles
     if [[ "${ENGINE}" == postgres ]]; then
         roles="$(sql "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename='admin_roles';")"
@@ -1024,13 +1058,41 @@ check_stock_source() {
         roles="$(sql "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='admin_roles';")"
     fi
     if [[ "${roles}" == 1 ]]; then
-        [[ "$(sql "SELECT count(*) FROM users u JOIN admin_roles r ON r.id=u.role_id WHERE r.owner_role AND u.status='active';")" == 1 ]] ||
-            die "A single active owner is required." "${EX_REFUSED}"
+        owner="$(sql "SELECT u.id FROM users u JOIN admin_roles r ON r.id=u.role_id WHERE r.owner_role AND u.status='active';")"
+    else
+        # Older builds without roles are safe only with one account.
+        owner="${ids}"
     fi
+    [[ "${owner}" =~ ^[1-9][0-9]*$ ]] ||
+        die "Cannot identify a unique active owner. Resolve additional admin accounts first." "${EX_REFUSED}"
+    if [[ -n "${stock_owner}" ]]; then
+        [[ "${stock_owner}" == "${owner}" && "${stock_ids}" == "${ids}" ]] ||
+            die "Admin accounts changed after confirmation. Cancelling migration." "${EX_REFUSED}"
+    fi
+    stock_owner="${owner}"
+    stock_ids="${ids}"
+}
+
+confirm_stock_owner() {
+    local name count answer=""
+    name="$(sql "SELECT username FROM users WHERE id=${stock_owner};" | LC_ALL=C tr -cd '[:print:]')"
+    count="$(wc -l <<< "${stock_ids}")"
+    printf 'Only the Owner account %s (ID %s) will remain. The other %d admin account(s) will be removed.
+' "${name}" "${stock_owner}" "$((count - 1))"
+    say "Clients and inbounds will be kept and assigned to the Owner. The backup will contain all admins."
+    # A generic --yes must never silently approve account removal.
+    printf 'Remove the other admins and migrate to MHSanaei 3x-ui %s? [y/N] ' "${NEW_VERSION}"
+    read -r answer && [[ "${answer}" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
 
 migrate_to_stock() {
     check_stock_source
+    local transfer=""
+    if [[ "${stock_ids}" != "${stock_owner}" ]]; then
+        transfer="UPDATE inbounds SET user_id=${stock_owner} WHERE user_id IS NULL OR user_id<>${stock_owner};
+            UPDATE clients SET owner_admin_id=${stock_owner}, disabled_by_owner_admin_id=0;
+            DELETE FROM users WHERE id<>${stock_owner};"
+    fi
     local migrated columns="SELECT count(*) FROM pragma_table_info('users') WHERE name='two_factor_enable';"
     if [[ "${ENGINE}" == postgres ]]; then
         columns="SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='two_factor_enable';"
@@ -1038,11 +1100,11 @@ migrate_to_stock() {
     migrated="$(sql "SELECT count(*) FROM history_of_seeders WHERE seeder_name='PanelTwoFactorToOwnerUser';")"
     # Fresh installations may enable owner TOTP before the seeder runs a second time.
     if [[ "${migrated}" == 0 && "$(sql "${columns}")" == 1 ]]; then
-        migrated="$(sql 'SELECT count(*) FROM users WHERE two_factor_enable;')"
+        migrated="$(sql "SELECT count(*) FROM users WHERE id=${stock_owner} AND two_factor_enable;")"
     fi
     local totp=""
     if [[ "${migrated}" != 0 ]]; then
-        [[ "$(sql "SELECT count(*) FROM users WHERE NOT two_factor_enable OR (two_factor_enable AND length(trim(two_factor_token))>0);")" == 1 ]] ||
+        [[ "$(sql "SELECT count(*) FROM users WHERE id=${stock_owner} AND (NOT two_factor_enable OR (two_factor_enable AND length(trim(two_factor_token))>0));")" == 1 ]] ||
             die "Cannot safely transfer the owner's two-factor settings." "${EX_REFUSED}"
         totp="DELETE FROM settings WHERE key IN ('twoFactorEnable','twoFactorToken');
             INSERT INTO settings(key,value) SELECT 'twoFactorEnable', CASE WHEN two_factor_enable THEN 'true' ELSE 'false' END FROM users;
@@ -1052,6 +1114,7 @@ migrate_to_stock() {
     fi
     # Leave additive columns and historical counters intact. Stock ignores them.
     local changes="
+        ${transfer}
         ${totp}
         DELETE FROM settings WHERE key='usageMultiplierEnable';
         UPDATE users SET login_epoch=coalesce(login_epoch,0)+1;
@@ -1065,7 +1128,7 @@ migrate_to_stock() {
 }
 
 cmd_convert() {
-    local target="netron-panel"
+    local target="netron-panel" stock_owner="" stock_ids=""
 
     gather_facts
     decide
@@ -1087,6 +1150,9 @@ cmd_convert() {
         die "Nothing was changed by this run." "${EX_REFUSED}"
     fi
     if [[ "${CMD}" == to-stock ]]; then
+        if [[ "${STATE}" == netron && "$(version_base "${VERSION}")" == 3.12.0 ]]; then
+            ensure_sqlite_cli
+        fi
         check_stock_source
         target="MHSanaei/3x-ui"
         xui_repo="mhsanaei/3x-ui"
@@ -1168,7 +1234,12 @@ cmd_convert() {
     if [[ "${TG}" == "true" ]]; then say "  Note: the Telegram bot is enabled and will restart with the panel."; fi
     say "  The panel is stopped for the swap (usually well under a minute); running clients on Xray are interrupted."
     recommend_tmux
-    confirm "Convert this server to ${target} ${NEW_VERSION}?" || { say "Cancelled. Nothing was changed."; return "${EX_DECLINED}"; }
+    if [[ "${CMD}" == to-stock && "${stock_ids}" != "${stock_owner}" ]]; then
+        confirm_stock_owner || { say "Cancelled. No accounts removed."; return "${EX_DECLINED}"; }
+    elif ! confirm "Convert this server to ${target} ${NEW_VERSION}?"; then
+        say "Cancelled. Nothing was changed."
+        return "${EX_DECLINED}"
+    fi
     if [[ "${NODES}" != "?" && "${NODES}" != "0" && "${ASSUME_YES}" != "1" && "${CMD}" != to-stock ]]; then
         confirm "This master has ${NODES} node(s). Do you understand that stock nodes keep counting at x1 until they are upgraded too?" ||
             { say "Cancelled. Nothing was changed."; return "${EX_DECLINED}"; }

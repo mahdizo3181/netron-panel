@@ -60,7 +60,7 @@ With "Separate Info Config / Dummy Node" on, a subscription starts with a fake e
 
 ### In-place conversion of a stock 3x-ui
 
-Use menu option **29** or `x-ui to-stock` to move the current database from Netron 3.12.0 to MHSanaei 3x-ui 3.12.0. This requires native systemd and a single active owner. The service configuration selects the database engine. SQLite requires `sqlite3`. PostgreSQL stays on the configured database and requires Python 3, `psql`, `pg_dump`, `pg_restore`, a PostgreSQL URL with user, host and database, and panel tables in the `public` schema. The backup covers panel tables. Connection failures abort the operation even if an old SQLite file exists. Confirm the brief interruption, then sign in again. The owner’s TOTP and charged totals carry over. Future traffic counts at x1. Stock ignores Netron roles and profiles. Migrate nodes separately. A failed health check triggers automatic recovery. Keep the printed `rollback.sh` path to restore Netron and its database as of the backup time. Later writes will be lost on restore.
+Use menu option **29** or `x-ui to-stock` to move the current database from Netron 3.12.0 to MHSanaei 3x-ui 3.12.0. This requires native systemd and one identifiable active owner. If other admins exist, explicitly confirm their removal to transfer clients and inbounds to the owner. The backup retains every account. The service configuration selects the database engine. SQLite requires `sqlite3`. PostgreSQL stays on the configured database and requires Python 3, `psql`, `pg_dump`, `pg_restore`, a PostgreSQL URL with user, host and database, and panel tables in the `public` schema. The backup covers panel tables. Connection failures abort the operation even if an old SQLite file exists. Confirm the brief interruption, then sign in again. The owner’s TOTP and charged totals carry over. Future traffic counts at x1. Stock ignores Netron roles and profiles. Migrate nodes separately. A failed health check triggers automatic recovery. Keep the printed `rollback.sh` path to restore Netron and its database as of the backup time. Later writes will be lost on restore.
 
 Already running stock 3x-ui? Run the install command below on that server and it converts the installation in place: sensitive-data-safe backup first, health check afterwards, **automatic rollback** if anything fails, and `x-ui rollback` to go back later. It refuses Docker, PostgreSQL, partial or too-old installs instead of guessing. The database migration itself is one-way, so keep the backup. See **[docs/UPGRADE_FROM_STOCK.md](docs/UPGRADE_FROM_STOCK.md)**.
 
@@ -79,10 +79,10 @@ On Ubuntu/Debian (amd64 or arm64), as root:
 bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh)
 ```
 
-To install a specific release, append its tag (e.g. `v3.12.0-netron.2`):
+To install a specific release, append its tag (e.g. `v3.12.0-netron.3`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh) v3.12.0-netron.2
+bash <(curl -Ls https://raw.githubusercontent.com/mahdizo3181/netron-panel/main/install.sh) v3.12.0-netron.3
 ```
 
 netron-panel has no rolling dev build. During installation a random username, password and access path are generated. Afterwards run `x-ui` to open the management menu: start/stop the service, view or reset credentials, manage SSL certificates and more.

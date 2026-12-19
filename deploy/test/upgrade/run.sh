@@ -22,10 +22,21 @@ case_to_stock_current_database() {
         ALTER TABLE users ADD COLUMN two_factor_enable INTEGER DEFAULT 1;
         ALTER TABLE users ADD COLUMN two_factor_token TEXT DEFAULT 'fixture-secret';
         INSERT INTO history_of_seeders(seeder_name) VALUES('PanelTwoFactorToOwnerUser');
-        UPDATE inbounds SET up=123456;"
+        INSERT INTO users(username,role_id,two_factor_token) VALUES('operator',2,'operator-secret');
+        ALTER TABLE clients ADD COLUMN owner_admin_id INTEGER DEFAULT 2;
+        ALTER TABLE clients ADD COLUMN disabled_by_owner_admin_id INTEGER DEFAULT 0;
+        UPDATE inbounds SET up=123456,user_id=2;"
     start_stock_panel
     before="$(db_counts)"
-    OUT="$(bash "${SCRIPT}" to-stock --yes 2>&1)" || fail "${OUT}"
+    local rc=0
+    OUT="$(bash "${SCRIPT}" to-stock --yes <<< n 2>&1)" || rc=$?
+    assert_eq "${rc}" 30 "declining keeps all admins even with --yes"
+    assert_contains "${OUT}" "Only the Owner account" "warn about removal"
+    assert_eq "$(sqlite3 "${db}" 'SELECT count(*) FROM users')" 2 "both admins remain"
+    OUT="$(bash "${SCRIPT}" to-stock <<< y 2>&1)" || fail "${OUT}"
+    assert_eq "$(sqlite3 "${db}" 'SELECT role_id FROM users')" 1 "only owner remains"
+    assert_eq "$(sqlite3 "${db}" 'SELECT DISTINCT owner_admin_id FROM clients')" 1 "clients reassigned"
+    assert_eq "$(sqlite3 "${db}" 'SELECT DISTINCT user_id FROM inbounds')" 1 "inbounds reassigned"
     assert_eq "$(panel_version)" "3.12.0" "stock binary installed"
     assert_eq "$(db_counts)" "${before}" "current records preserved"
     assert_eq "$(sqlite3 "${db}" 'SELECT up FROM inbounds LIMIT 1')" 123456 "current usage preserved"
