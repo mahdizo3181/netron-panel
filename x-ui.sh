@@ -176,6 +176,15 @@ update_dev() {
     fi
 }
 
+return_to_stock() {
+    local helper="${xui_folder}/upgrade-from-stock.sh"
+    if [[ ! -f "${helper}" ]]; then
+        LOGE "Migration helper missing. Update Netron before switching to MHSanaei/3x-ui."
+        return 1
+    fi
+    bash "${helper}" to-stock
+}
+
 # Restores the newest backup taken by upgrade-from-stock.sh: stock binary, menu
 # script and database. The helper lives in the backup, so it works offline.
 rollback() {
@@ -3743,6 +3752,7 @@ show_usage() {
 │  ${blue}x-ui banlog${plain}                - Check Fail2ban ban logs          │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
+│  ${blue}x-ui to-stock${plain}              - Migrate current DB to MHSanaei   │
 │  ${blue}x-ui rollback${plain}              - Restore pre-upgrade backup       │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
 │  ${blue}x-ui migrateDB [file]${plain}      - Convert .db <-> .dump (SQLite)   │
@@ -3792,10 +3802,11 @@ show_menu() {
 │  ${green}26.${plain} Enable BBR                               │
 │  ${green}27.${plain} Update Geo Files                         │
 │  ${green}28.${plain} Speedtest by Ookla                       │
+│  ${green}29.${plain} Return to MHSanaei 3x-ui (keep data)     │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-28]: " num
+    echo && read -rp "Please enter your selection [0-29]: " num
 
     case "${num}" in
         0)
@@ -3882,11 +3893,14 @@ show_menu() {
         27)
             update_geo
             ;;
+        29)
+            check_install && return_to_stock
+            ;;
         28)
             run_speedtest
             ;;
         *)
-            LOGE "Please enter the correct number [0-28]"
+            LOGE "Please enter the correct number [0-29]"
             ;;
     esac
 }
@@ -3931,6 +3945,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "update-dev")
             check_install 0 && update_dev 0
+            ;;
+        "to-stock")
+            return_to_stock
             ;;
         "rollback")
             rollback

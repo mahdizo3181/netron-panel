@@ -45,17 +45,16 @@ function renderField(protocol: string, value?: number, queryClient = makeTestQue
 }
 
 const input = () => screen.getByRole('spinbutton') as HTMLInputElement;
-const chip = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 
 describe('UsageMultiplierField', () => {
-  it('is editable with working chips while the saved switch is ON', async () => {
+  it('is editable without presets or a caption while the saved switch is ON', async () => {
     mockSavedSwitch(true);
     renderField('vless');
-    await vi.waitFor(() => expect(chip('x1.5').disabled).toBe(false));
-    expect(input().disabled).toBe(false);
-    expect(screen.getByText('Applies to future traffic only')).toBeTruthy();
+    await vi.waitFor(() => expect(input().disabled).toBe(false));
+    expect(screen.queryByRole('button', { name: /^x[\d.]+$/ })).toBeNull();
+    expect(screen.queryByText('Applies to future traffic only')).toBeNull();
     expect(screen.queryByText(lockedHint)).toBeNull();
-    fireEvent.click(chip('x1.5'));
+    fireEvent.change(input(), { target: { value: '1.5' } });
     expect(form.read()).toBe(1.5);
   });
 
@@ -65,8 +64,7 @@ describe('UsageMultiplierField', () => {
     expect(await screen.findByText(lockedHint)).toBeTruthy();
     expect(input().disabled).toBe(true);
     expect(input().value).toBe('1.5');
-    expect(chip('x2').disabled).toBe(true);
-    fireEvent.click(chip('x2'));
+    expect(screen.queryByRole('button', { name: 'x2' })).toBeNull();
     expect(form.read()).toBe(1.5);
   });
 

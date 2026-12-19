@@ -3,6 +3,7 @@
 #
 #   upgrade-from-stock.sh detect                    read-only report, never changes anything
 #   upgrade-from-stock.sh convert [--yes] [--force-old] [--version vX.Y.Z-netron.N]
+#   upgrade-from-stock.sh to-stock [--yes]
 #   upgrade-from-stock.sh rollback [backup-dir] [--yes]
 #
 # It replaces the panel binary and helper scripts only. The database, settings,
@@ -114,7 +115,95 @@ svc_run() {
     return "${rc}"
 }
 
+PG_DSN=""
+PG_SIZE_KB=0
+
+# Match the panel's postgres:// URL format. Keep credentials out of argv and logs.
+pg_run() {
+    XUI_DB_DSN="${PG_DSN}" python3 -I - "$@" <<'PY'
+import os, re, sys
+from urllib.parse import urlsplit, parse_qsl, unquote
+try:
+    u = urlsplit(os.environ.pop("XUI_DB_DSN"))
+    db = unquote(u.path[1:])
+    if (u.scheme not in ("postgres", "postgresql") or not u.hostname or not u.username
+            or u.fragment or not re.fullmatch(r"[a-zA-Z0-9_.-]+", db)):
+        raise ValueError()
+    env = {k:v for k,v in os.environ.items() if not k.startswith("PG")}
+    env.update(PGHOST=u.hostname, PGPORT=str(u.port or 5432), PGDATABASE=db,
+               PGUSER=unquote(u.username), PGCONNECT_TIMEOUT="10")
+    if u.password is not None:
+        env["PGPASSWORD"] = unquote(u.password)
+    for k,v in parse_qsl(u.query, strict_parsing=True):
+        if k not in ("sslmode","sslcert","sslkey","sslrootcert","application_name","connect_timeout"):
+            raise ValueError()
+        env["PG"+k.upper()] = v
+    args = sys.argv[1:]
+    if args[0] == "pg_restore":
+        args += ["--dbname", db]
+    os.execvpe(args[0], args, env)
+except (ValueError, OSError):
+    sys.exit("Invalid or unsupported PostgreSQL URL or missing PostgreSQL client.")
+PY
+}
+
+# The service may still be using an older EnvironmentFile or an unrecognised drop-in.
+# Do not migrate a leftover SQLite file when the live process uses PostgreSQL.
+verify_active_database() {
+    [[ -z "${ROOT}" ]] || return 0
+    local pid entry kind="" dsn="" folder=""
+    pid="$(svc_check show -p MainPID --value x-ui)" || return 1
+    [[ "${pid}" =~ ^[1-9][0-9]*$ && -r "/proc/${pid}/environ" ]] || return 1
+    while IFS= read -r -d '' entry; do
+        case "${entry}" in
+            XUI_DB_TYPE=*) kind="${entry#*=}" ;;
+            XUI_DB_DSN=*) dsn="${entry#*=}" ;;
+            XUI_DB_FOLDER=*) folder="${entry#*=}" ;;
+        esac
+    done < "/proc/${pid}/environ"
+    case "${kind,,}" in
+        pg | postgres | postgresql) [[ "${ENGINE}" == postgres && "${dsn}" == "${PG_DSN}" ]] ;;
+        "" | sqlite | sqlite3) [[ "${ENGINE}" == sqlite && "${folder:-/etc/x-ui}" == "${DB_DIR}" ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+pg_preflight() {
+    local tool
+    for tool in psql pg_dump pg_restore python3; do
+        command -v "${tool}" >/dev/null || die "Install ${tool} for PostgreSQL migration." "${EX_REFUSED}"
+    done
+    PG_DSN="$(env_lookup XUI_DB_DSN)"
+    [[ -n "${PG_DSN}" ]] || die "PostgreSQL selected but XUI_DB_DSN is missing." "${EX_REFUSED}"
+    PG_SIZE_KB="$(sql "SELECT pg_database_size(current_database())/1024 WHERE current_schema()='public' AND NOT pg_is_in_recovery() AND current_setting('transaction_read_only')='off';")" ||
+        die "Cannot connect to the configured PostgreSQL database. Check the URL and client tools." "${EX_REFUSED}"
+    [[ "${PG_SIZE_KB}" =~ ^[0-9]+$ ]] || die "Expected a writable PostgreSQL database with public schema." "${EX_REFUSED}"
+    sql 'SELECT 1 FROM settings, users, clients, inbounds LIMIT 0;' >/dev/null ||
+        die "Missing PostgreSQL panel tables or permissions." "${EX_REFUSED}"
+}
+
+# Only archive panel tables and their owned sequences. Never clean unrelated tables on rollback.
+pg_backup() {
+    local tables table args=()
+    tables="$(sql "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename IN (
+        'users','admin_roles','inbounds','outbound_traffics','settings','inbound_client_ips',
+        'client_traffics','history_of_seeders','nodes','api_tokens','clients','client_inbounds',
+        'client_hwids','client_external_links','client_groups','host_group_client_groups',
+        'inbound_fallbacks','hosts','host_tombstones','node_client_traffics','node_client_ips',
+        'client_global_traffics','client_inbound_traffics','node_pending_resets','outbound_subscriptions',
+        'sub_balancers','tuic_traffic_receipts','xray_traffic_receipts','client_traffic_windows','client_change_logs');")" || return 1
+    [[ -n "${tables}" ]] || return 1
+    while IFS= read -r table; do args+=("--table=public.${table}"); done <<< "${tables}"
+    pg_run pg_dump -w -Fc --lock-wait-timeout=30s "${args[@]}" -f "${BACKUP}/db/panel.dump" || return 1
+    pg_restore --file=/dev/null "${BACKUP}/db/panel.dump" || return 1
+    printf '%s' "${PG_DSN}" | sha256sum > "${BACKUP}/db/connection.sha256" || return 1
+}
+
 sql() {
+    if [[ "${ENGINE}" == postgres ]]; then
+        pg_run psql -X -w -qAt -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null
+        return $?
+    fi
     [[ "${HAVE_SQLITE}" == "yes" && -f "${DB_FILE}" ]] || return 1
     sqlite3 -readonly "${DB_FILE}" "$1" 2> /dev/null
 }
@@ -207,8 +296,14 @@ gather_facts() {
     fi
 
     docker_check
+    if [[ "${CMD}" == to-stock && "${ENGINE}" == postgres && -z "${DOCKER_NOTE}" ]]; then
+        pg_preflight
+    fi
 
-    if [[ "${ENGINE}" == "sqlite" && "${HAVE_SQLITE}" == "yes" && -f "${DB_FILE}" ]]; then
+    if [[ "${CMD}" == to-stock && "${RUNNING}" == yes ]]; then
+        verify_active_database || die "Running database differs from service configuration or cannot be verified." "${EX_REFUSED}"
+    fi
+    if [[ -n "${PG_DSN}" || ( "${ENGINE}" == "sqlite" && "${HAVE_SQLITE}" == "yes" && -f "${DB_FILE}" ) ]]; then
         PORT="$(setting webPort 2053)"
         BASE_PATH="$(setting webBasePath /)"
         local listen
@@ -222,7 +317,7 @@ gather_facts() {
         cert="$(setting webCertFile '')"
         [[ -n "${cert}" ]] && SCHEME="https"
         NODES="$(sql 'SELECT count(*) FROM nodes;' || echo '?')"
-        NODES_ENABLED="$(sql 'SELECT count(*) FROM nodes WHERE enable = 1;' || echo '?')"
+        NODES_ENABLED="$(sql 'SELECT count(*) FROM nodes WHERE enable;' || echo '?')"
         INBOUNDS="$(sql 'SELECT count(*) FROM inbounds;' || echo '?')"
         CLIENTS="$(sql 'SELECT count(*) FROM clients;' || echo '?')"
         TG="$(setting tgBotEnable false)"
@@ -236,6 +331,7 @@ gather_facts() {
             [[ -n "${path}" ]] && CERT_PATHS+=("${path}")
         done
     fi
+    return 0
 }
 
 docker_check() {
@@ -268,12 +364,12 @@ decide() {
         REFUSE_REASON="Found only part of an install (binary: ${HAVE_INSTALL}, systemd unit: ${HAVE_UNIT}). Not guessing; fix or remove the leftovers first."
         return 0
     fi
-    if [[ "${ENGINE}" != "sqlite" ]]; then
+    if [[ "${ENGINE}" != "sqlite" && ! ( "${CMD}" == to-stock && "${ENGINE}" == postgres ) ]]; then
         STATE="refuse"
         REFUSE_REASON="Database engine '${ENGINE}' is not verified for in-place conversion (only SQLite is). Nothing was changed."
         return 0
     fi
-    if [[ ! -f "${DB_FILE}" ]]; then
+    if [[ "${ENGINE}" == sqlite && ! -f "${DB_FILE}" ]]; then
         STATE="refuse"
         REFUSE_REASON="No database at ${DB_FILE}. Not guessing where the data lives."
         return 0
@@ -299,7 +395,11 @@ print_report() {
     [[ "${BASE_PATH}" == "/" ]] && base_path_note="/"
     say "${blue}Existing panel report${plain} (read-only)"
     say "  install dir      : ${MAIN} ($([[ "${HAVE_INSTALL}" == yes ]] && echo found || echo missing))"
-    say "  database         : ${DB_FILE} (engine: ${ENGINE})"
+    if [[ "${ENGINE}" == postgres ]]; then
+        say "  database         : PostgreSQL (service DSN hidden)"
+    else
+        say "  database         : ${DB_FILE} (engine: ${ENGINE})"
+    fi
     say "  systemd unit     : ${UNIT_FILE} ($([[ "${HAVE_UNIT}" == yes ]] && echo found || echo missing))"
     say "  running          : ${RUNNING}"
     say "  panel version    : ${VERSION:-unknown} (${KIND})"
@@ -308,7 +408,7 @@ print_report() {
     pending="$(interrupted_backups)"
     [[ -n "${pending}" ]] && say "  INTERRUPTED upgrade: $(dirname "$(head -n1 <<< "${pending}")") (run its rollback.sh)"
     say "  docker           : ${DOCKER_NOTE:-none found}"
-    if [[ "${ENGINE}" == "sqlite" && "${HAVE_SQLITE}" == "yes" && -f "${DB_FILE}" ]]; then
+    if [[ -n "${PG_DSN}" || ( "${ENGINE}" == "sqlite" && "${HAVE_SQLITE}" == "yes" && -f "${DB_FILE}" ) ]]; then
         say "  panel port       : ${PORT} (${SCHEME}), base path ${base_path_note}"
         say "  inbounds/clients : ${INBOUNDS} / ${CLIENTS}"
         say "  nodes            : ${NODES} (${NODES_ENABLED} enabled)"
@@ -399,7 +499,7 @@ recover_interrupted() {
             err "Nothing was replaced yet. Starting the previous panel again ..."
             if [[ "${WAS_RUNNING}" == "yes" ]]; then
                 if svc start x-ui; then
-                    ok "The previous panel (stock ${VERSION}) is running again; nothing changed."
+                    ok "The previous panel (${VERSION}) is running again; nothing changed."
                 else
                     err "Could not start it. Run: systemctl start x-ui   (the backup is at ${BACKUP:-<none yet>})"
                     return "${EX_FAILED_NO_ROLLBACK}"
@@ -411,7 +511,7 @@ recover_interrupted() {
         *)
             err "Files may be half replaced. Rolling back to the backup ..."
             if [[ -n "${BACKUP}" ]] && do_rollback "${BACKUP}"; then
-                err "Restored stock ${VERSION}: binary, database bytes and scripts from ${BACKUP}."
+                err "Restored ${VERSION}: binary, database bytes and scripts from ${BACKUP}."
                 finish_decided
                 return "${EX_FAILED_ROLLED_BACK}"
             fi
@@ -519,7 +619,11 @@ fetch_release() {
     chmod +x "${WORK}/x-ui/x-ui"
     local shipped
     shipped="$(timeout 15 "${WORK}/x-ui/x-ui" -v 2> /dev/null | head -n1 | tr -d '[:space:]' || true)"
-    [[ "${shipped}" == *-netron.* ]] || die "The downloaded binary reports version '${shipped:-unknown}', not a netron build. Refusing. Nothing was changed." "${EX_REFUSED}"
+    if [[ "${CMD}" == to-stock ]]; then
+        [[ "${shipped#v}" == "${NEW_TAG#v}" ]] || die "Unexpected stock binary version: ${shipped}" "${EX_REFUSED}"
+    else
+        [[ "${shipped}" == *-netron.* ]] || die "The downloaded binary reports version '${shipped:-unknown}', not a netron build. Refusing. Nothing was changed." "${EX_REFUSED}"
+    fi
     NEW_VERSION="${shipped}"
 }
 NEW_VERSION=""
@@ -542,7 +646,7 @@ backup_prepare_dir() {
 
 write_manifest() {
     {
-        printf "%s='%s'\n" MAIN "${MAIN}" DB_FILE "${DB_FILE}" DB_DIR "${DB_DIR}" UNIT_FILE "${UNIT_FILE}" \
+        printf "%s='%s'\n" ENGINE "${ENGINE}" MAIN "${MAIN}" DB_FILE "${DB_FILE}" DB_DIR "${DB_DIR}" UNIT_FILE "${UNIT_FILE}" \
             SERVICE_DIR "${SERVICE_DIR}" ENV_FILE "${ENV_FILE}" USRBIN_XUI "${USRBIN_XUI}" PREV_VERSION "${VERSION}" \
             NEW_VERSION "${NEW_VERSION}" WAS_RUNNING "${WAS_RUNNING}" PORT "${PORT}" SCHEME "${SCHEME}" BASE_PATH "${BASE_PATH}" \
             TAKEN_AT "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -570,14 +674,14 @@ backup_phase_one() { # while the panel still runs: nothing here touches it
             printf '%s\t%s\n' "${i}.file" "${c}" >> "${BACKUP}/certs/MAP"
         fi
     done
-    if [[ "${HAVE_SQLITE}" == "yes" && "${RUNNING}" == "yes" ]]; then
+    if [[ "${ENGINE}" == sqlite && "${HAVE_SQLITE}" == "yes" && "${RUNNING}" == "yes" ]]; then
         # A consistent snapshot while the panel writes; the exact-bytes copy follows the stop.
         sqlite3 -readonly "${DB_FILE}" ".backup '${BACKUP}/db/x-ui.db.live-snapshot'" || return 1
     fi
     return 0
 }
 
-backup_phase_two() { # after the panel stopped: the exact bytes rollback restores
+backup_sqlite() {
     local f
     for f in "${DB_FILE}" "${DB_FILE}-wal" "${DB_FILE}-shm"; do
         if [[ -e "${f}" ]]; then cp -p "${f}" "${BACKUP}/db/$(basename "${f}")" || return 1; fi
@@ -597,7 +701,15 @@ backup_phase_two() { # after the panel stopped: the exact bytes rollback restore
         rm -f "${scratch}" "${scratch}-wal" "${scratch}-shm"
         [[ "${res}" == "ok" ]] || return 1
     fi
-    write_manifest
+}
+
+backup_phase_two() {
+    if [[ "${ENGINE}" == postgres ]]; then
+        pg_backup || return 1
+    else
+        backup_sqlite || return 1
+    fi
+    write_manifest || return 1
     install_rollback_helper || return 1
     (cd "${BACKUP}" && find . -type f ! -name SHA256SUMS ! -name IN_PROGRESS -print0 | sort -z | xargs -0 sha256sum > "${BACKUP}.sums.tmp") || return 1
     mv "${BACKUP}.sums.tmp" "${BACKUP}/SHA256SUMS"
@@ -638,6 +750,9 @@ kill_sidecars() {
 
 swap_files() {
     local new="${WORK}/x-ui" added=() u f rel
+    if [[ "${CMD}" != to-stock && -f "${new}/upgrade-from-stock.sh" ]]; then
+        install_atomic "${new}/upgrade-from-stock.sh" "${MAIN}/upgrade-from-stock.sh" 0700
+    fi
     install_atomic "${new}/x-ui" "${MAIN}/x-ui" 0755
     install_atomic "${new}/x-ui.sh" "${MAIN}/x-ui.sh" 0755
     install_atomic "${new}/x-ui.sh" "${USRBIN_XUI}" 0755
@@ -755,6 +870,11 @@ health_check() {
 
 multiplier_switch_off() {
     local v
+    if [[ "${CMD}" == to-stock ]]; then verify_active_database || return 1; fi
+    if [[ "${ENGINE}" == postgres ]]; then
+        [[ "$(sql "SELECT count(*) FROM settings WHERE key='usageMultiplierEnable' AND value='true';")" == 0 ]]
+        return $?
+    fi
     v="$(sql "SELECT value FROM settings WHERE key = 'usageMultiplierEnable' LIMIT 1;" || true)"
     [[ "${v}" != "true" ]]
 }
@@ -768,7 +888,7 @@ load_manifest() {
         v="${v#\'}"
         v="${v%\'}"
         case "${k}" in
-            MAIN | DB_FILE | DB_DIR | UNIT_FILE | SERVICE_DIR | ENV_FILE | USRBIN_XUI | PREV_VERSION | NEW_VERSION | WAS_RUNNING | PORT | SCHEME | BASE_PATH | TAKEN_AT)
+            ENGINE | MAIN | DB_FILE | DB_DIR | UNIT_FILE | SERVICE_DIR | ENV_FILE | USRBIN_XUI | PREV_VERSION | NEW_VERSION | WAS_RUNNING | PORT | SCHEME | BASE_PATH | TAKEN_AT)
                 printf -v "${k}" '%s' "${v}"
                 ;;
             *) ;;
@@ -780,9 +900,16 @@ load_manifest() {
 do_rollback() {
     local dir="$1"
     load_manifest "${dir}" || { err "No manifest in ${dir}; cannot roll back from it."; return 1; }
-    [[ -f "${dir}/db/x-ui.db" && -f "${dir}/install-dir.tar.gz" ]] || { err "${dir} is incomplete; cannot roll back from it."; return 1; }
+    local archive=x-ui.db
+    if [[ "${ENGINE}" == postgres ]]; then
+        archive=panel.dump
+        (cd "${dir}" && sha256sum --quiet -c SHA256SUMS) || return 1
+        PG_DSN="$(env_lookup XUI_DB_DSN)" || return 1
+        printf '%s' "${PG_DSN}" | sha256sum --quiet -c "${dir}/db/connection.sha256" || { err "PostgreSQL connection changed. Restore manually."; return 1; }
+    fi
+    [[ -f "${dir}/db/${archive}" && -f "${dir}/install-dir.tar.gz" ]] || { err "${dir} is incomplete; cannot roll back from it."; return 1; }
     say "Rolling back from ${dir} ..."
-    svc stop x-ui 2> /dev/null || true
+    svc stop x-ui 2> /dev/null || return 1
     kill_sidecars
 
     local parent base restore
@@ -801,15 +928,19 @@ do_rollback() {
     safe_rm_rf "${restore}"
     safe_rm_rf "${failed}"
 
-    local f
-    for f in "${DB_FILE}-wal" "${DB_FILE}-shm"; do rm -f "${f}"; done
-    for f in x-ui.db x-ui.db-wal x-ui.db-shm; do
-        [[ -e "${dir}/db/${f}" ]] && cp -p "${dir}/db/${f}" "$(dirname "${DB_FILE}")/${f}"
-    done
-    local want got
-    want="$(cat "${dir}/db/x-ui.db.sha256")"
-    got="$(sha256sum "${DB_FILE}" | awk '{print $1}')"
-    [[ "${want}" == "${got}" ]] || { err "Restored database does not match the backup checksum."; return 1; }
+    if [[ "${ENGINE}" == postgres ]]; then
+        pg_run pg_restore -w --clean --if-exists --single-transaction "${dir}/db/panel.dump" || return 1
+    else
+        local f
+        for f in "${DB_FILE}-wal" "${DB_FILE}-shm"; do rm -f "${f}"; done
+        for f in x-ui.db x-ui.db-wal x-ui.db-shm; do
+            [[ -e "${dir}/db/${f}" ]] && cp -p "${dir}/db/${f}" "$(dirname "${DB_FILE}")/${f}"
+        done
+        local want got
+        want="$(cat "${dir}/db/x-ui.db.sha256")"
+        got="$(sha256sum "${DB_FILE}" | awk '{print $1}')"
+        [[ "${want}" == "${got}" ]] || { err "Restored database does not match the backup checksum."; return 1; }
+    fi
 
     local reload=0
     if [[ -f "${dir}/x-ui.service" ]] && ! cmp -s "${dir}/x-ui.service" "${UNIT_FILE}"; then
@@ -879,7 +1010,63 @@ recommend_tmux() {
     return 0
 }
 
+# Stock has one global TOTP secret and no role checks. Never promote an operator.
+check_stock_source() {
+    [[ "${STATE}" == netron && "$(version_base "${VERSION}")" == 3.12.0 ]] ||
+        die "Return requires Netron 3.12.0 on native SQLite or PostgreSQL. ${REFUSE_REASON}" "${EX_REFUSED}"
+    [[ "${ENGINE}" == postgres || "${HAVE_SQLITE}" == yes ]] || die "Install sqlite3 before returning to stock." "${EX_REFUSED}"
+    [[ "$(sql 'SELECT count(*) FROM users;')" == 1 ]] ||
+        die "Stock lacks Netron roles. Resolve additional admin accounts first. No accounts were removed." "${EX_REFUSED}"
+    local roles
+    if [[ "${ENGINE}" == postgres ]]; then
+        roles="$(sql "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename='admin_roles';")"
+    else
+        roles="$(sql "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='admin_roles';")"
+    fi
+    if [[ "${roles}" == 1 ]]; then
+        [[ "$(sql "SELECT count(*) FROM users u JOIN admin_roles r ON r.id=u.role_id WHERE r.owner_role AND u.status='active';")" == 1 ]] ||
+            die "A single active owner is required." "${EX_REFUSED}"
+    fi
+}
+
+migrate_to_stock() {
+    check_stock_source
+    local migrated columns="SELECT count(*) FROM pragma_table_info('users') WHERE name='two_factor_enable';"
+    if [[ "${ENGINE}" == postgres ]]; then
+        columns="SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='two_factor_enable';"
+    fi
+    migrated="$(sql "SELECT count(*) FROM history_of_seeders WHERE seeder_name='PanelTwoFactorToOwnerUser';")"
+    # Fresh installations may enable owner TOTP before the seeder runs a second time.
+    if [[ "${migrated}" == 0 && "$(sql "${columns}")" == 1 ]]; then
+        migrated="$(sql 'SELECT count(*) FROM users WHERE two_factor_enable;')"
+    fi
+    local totp=""
+    if [[ "${migrated}" != 0 ]]; then
+        [[ "$(sql "SELECT count(*) FROM users WHERE NOT two_factor_enable OR (two_factor_enable AND length(trim(two_factor_token))>0);")" == 1 ]] ||
+            die "Cannot safely transfer the owner's two-factor settings." "${EX_REFUSED}"
+        totp="DELETE FROM settings WHERE key IN ('twoFactorEnable','twoFactorToken');
+            INSERT INTO settings(key,value) SELECT 'twoFactorEnable', CASE WHEN two_factor_enable THEN 'true' ELSE 'false' END FROM users;
+            INSERT INTO settings(key,value) SELECT 'twoFactorToken', CASE WHEN two_factor_enable THEN two_factor_token ELSE '' END FROM users;
+            UPDATE users SET two_factor_enable=false, two_factor_token='';
+            DELETE FROM history_of_seeders WHERE seeder_name='PanelTwoFactorToOwnerUser';"
+    fi
+    # Leave additive columns and historical counters intact. Stock ignores them.
+    local changes="
+        ${totp}
+        DELETE FROM settings WHERE key='usageMultiplierEnable';
+        UPDATE users SET login_epoch=coalesce(login_epoch,0)+1;
+        "
+    if [[ "${ENGINE}" == postgres ]]; then
+        pg_run psql -X -w -q -v ON_ERROR_STOP=1 -1 -c "SET LOCAL lock_timeout='30s'; ${changes}"
+        return $?
+    fi
+    sqlite3 -bail "${DB_FILE}" "BEGIN IMMEDIATE; ${changes} COMMIT;"
+    [[ "$(sql 'PRAGMA integrity_check;')" == ok ]] || die "Stock database integrity check failed." "${EX_REFUSED}"
+}
+
 cmd_convert() {
+    local target="netron-panel"
+
     gather_facts
     decide
     print_report
@@ -899,6 +1086,12 @@ cmd_convert() {
         fi
         die "Nothing was changed by this run." "${EX_REFUSED}"
     fi
+    if [[ "${CMD}" == to-stock ]]; then
+        check_stock_source
+        target="MHSanaei/3x-ui"
+        xui_repo="mhsanaei/3x-ui"
+        WANT_VERSION="v3.12.0"
+    fi
     case "${STATE}" in
         fresh)
             say "No existing panel found: nothing to convert (use the normal installer)."
@@ -913,7 +1106,7 @@ cmd_convert() {
             ;;
         netron)
             state_line
-            delegate_update
+            if [[ "${CMD}" != to-stock ]]; then delegate_update; fi
             ;;
         old)
             if [[ "${FORCE_OLD}" != "1" ]]; then
@@ -930,7 +1123,9 @@ cmd_convert() {
     # ---- pre-flight (read-only)
     if [[ -z "${ROOT}" && "${EUID}" -ne 0 ]]; then die "Run as root. Nothing was changed." "${EX_REFUSED}"; fi
     systemd_present || die "systemd is required (OpenRC/Alpine installs are not verified). Nothing was changed." "${EX_REFUSED}"
-    if [[ "${HAVE_SQLITE}" == "yes" ]]; then
+    if [[ "${ENGINE}" == postgres ]]; then
+        ok "PostgreSQL connection verified."
+    elif [[ "${HAVE_SQLITE}" == "yes" ]]; then
         local ic
         ic="$(sqlite3 -readonly "${DB_FILE}" 'PRAGMA integrity_check;' 2> /dev/null || true)"
         [[ "${ic}" == "ok" ]] || die "SQLite integrity_check failed on ${DB_FILE}: ${ic:-no answer}. Not converting a damaged database; nothing was changed." "${EX_REFUSED}"
@@ -944,7 +1139,9 @@ cmd_convert() {
     fetch_release
 
     local need_kb have_kb_backup have_kb_main
-    need_kb=$(($(file_size_kb "${MAIN}") * 2 + $(file_size_kb "${DB_DIR}") * 3 + 262144))
+    local db_kb="${PG_SIZE_KB}"
+    if [[ "${ENGINE}" == sqlite ]]; then db_kb="$(file_size_kb "${DB_DIR}")"; fi
+    need_kb=$(($(file_size_kb "${MAIN}") * 2 + db_kb * 3 + 262144))
     have_kb_backup="$(free_kb "${BACKUP_ROOT}")"
     have_kb_main="$(free_kb "$(dirname "${MAIN}")")"
     if [[ -n "${have_kb_backup}" && "${have_kb_backup}" -lt "${need_kb}" ]] || [[ -n "${have_kb_main}" && "${have_kb_main}" -lt 262144 ]]; then
@@ -952,21 +1149,27 @@ cmd_convert() {
     fi
 
     say ""
-    say "${blue}Plan${plain}: ${VERSION} (stock) -> ${NEW_VERSION}"
-    say "  KEPT     : database and all settings, credentials, port, base path, certificates,"
+    say "${blue}Plan${plain}: ${VERSION} -> ${target} ${NEW_VERSION}"
+    say "  KEPT     : current database, credentials, port, base path, certificates,"
     say "             Xray config template, subscription settings, bin/ (Xray, geo files), systemd unit and drop-ins"
     say "  REPLACED : ${MAIN}/x-ui (panel binary), x-ui.sh and ${USRBIN_XUI} (menu script)"
     say "  BACKUP   : ${BACKUP_ROOT}/xui-backup-<time>/ (database, whole install dir, unit, certificates)"
-    say "  The database schema is migrated one way on first start: an older stock binary will not run on it."
-    say "  The multiplier switch stays OFF, so behaviour equals stock until you turn it on."
-    if [[ "${NODES}" != "?" && "${NODES}" != "0" ]]; then
-        warn "  This panel has ${NODES} node(s) configured. See the rollout order printed at the end: nodes first, master last."
+    if [[ "${CMD}" == to-stock ]]; then
+        say "  Database engine stays ${ENGINE}. The backup includes all panel tables."
+        warn "  Current clients and charged totals stay. Future traffic counts at x1. Netron roles and custom profiles are unavailable."
+        warn "  Sign in again after migration. Convert connected nodes separately."
+    else
+        say "  The database schema is migrated one way on first start: an older stock binary will not run on it."
+        say "  The multiplier switch stays OFF, so behaviour equals stock until you turn it on."
+        if [[ "${NODES}" != "?" && "${NODES}" != "0" ]]; then
+            warn "  This panel has ${NODES} node(s) configured. See the rollout order printed at the end: nodes first, master last."
+        fi
     fi
     if [[ "${TG}" == "true" ]]; then say "  Note: the Telegram bot is enabled and will restart with the panel."; fi
     say "  The panel is stopped for the swap (usually well under a minute); running clients on Xray are interrupted."
     recommend_tmux
-    confirm "Convert this server to netron-panel ${NEW_VERSION}?" || { say "Cancelled. Nothing was changed."; return "${EX_DECLINED}"; }
-    if [[ "${NODES}" != "?" && "${NODES}" != "0" && "${ASSUME_YES}" != "1" ]]; then
+    confirm "Convert this server to ${target} ${NEW_VERSION}?" || { say "Cancelled. Nothing was changed."; return "${EX_DECLINED}"; }
+    if [[ "${NODES}" != "?" && "${NODES}" != "0" && "${ASSUME_YES}" != "1" && "${CMD}" != to-stock ]]; then
         confirm "This master has ${NODES} node(s). Do you understand that stock nodes keep counting at x1 until they are upgraded too?" ||
             { say "Cancelled. Nothing was changed."; return "${EX_DECLINED}"; }
     fi
@@ -996,16 +1199,17 @@ cmd_convert() {
         return "${EX_REFUSED}"
     fi
     ok "Backup complete: ${BACKUP}"
-    say "Rollback any time with:  ${BACKUP}/rollback.sh   (or: x-ui rollback)"
+    say "Rollback any time with:  ${BACKUP}/rollback.sh"
 
     PHASE="swapped"
+    if [[ "${CMD}" == to-stock ]]; then migrate_to_stock; fi
     swap_files
     PHASE="started"
     local start_epoch restarts_before
     start_epoch="$(date +%s)"
     restarts_before="$(svc_check show -p NRestarts --value x-ui 2> /dev/null || true)"
     if [[ "${was_running}" == "yes" || "${HAVE_UNIT}" == "yes" ]]; then
-        say "Starting netron-panel ${NEW_VERSION} and checking its health for up to ${HEALTH_WAIT}s ..."
+        say "Starting ${target} ${NEW_VERSION} and checking its health for up to ${HEALTH_WAIT}s ..."
         svc start x-ui || true
         # Port/base path are re-read from the migrated DB (they must be unchanged).
         if health_check "${start_epoch}" "${log_size}" "${restarts_before}" && multiplier_switch_off; then
@@ -1015,7 +1219,7 @@ cmd_convert() {
             err "Health check FAILED: ${HEALTH_REASON}"
             err "Rolling back automatically ..."
             if do_rollback "${BACKUP}"; then
-                err "The server is back on stock ${VERSION}: binary, database bytes and scripts restored. Backup kept at ${BACKUP}."
+                err "The server is back on ${VERSION}: binary, database bytes and scripts restored. Backup kept at ${BACKUP}."
                 err "Look at: journalctl -u x-ui   and   $(panel_log_file)"
                 finish_decided
                 exit_on_signals
@@ -1030,17 +1234,17 @@ cmd_convert() {
     # Decided first: after this point nothing (not even a failing echo) may trigger a rollback.
     finish_decided
     exit_on_signals
-    ok "Converted: panel is now netron-panel ${NEW_VERSION} and healthy."
+    ok "Converted: panel is now ${target} ${NEW_VERSION} and healthy."
     say ""
-    say "  Credentials, port, base path, certificates and settings are unchanged."
-    say "  The multiplier switch is OFF (stock behaviour). Turn it on later in Settings, then restart Xray."
+    say "  Credentials, port, base path and certificates are unchanged."
+    if [[ "${CMD}" != to-stock ]]; then say "  The multiplier switch is OFF (stock behaviour). Turn it on later in Settings, then restart Xray."; fi
     say "  Backup (keep it): ${BACKUP}"
-    say "  Roll back:        x-ui rollback    or    ${BACKUP}/rollback.sh"
+    say "  Roll back:        ${BACKUP}/rollback.sh"
     say "  Rolling back restores the database from the backup: anything written after the upgrade is lost."
     say ""
     say "${yellow}  The backup is SENSITIVE: it holds the panel database (credentials, API tokens, bot tokens) and TLS private keys.${plain}"
     say "  It was created with umask 077 (root only). Once the upgrade is confirmed good, move it off this server or delete it."
-    nodes_reminder
+    if [[ "${CMD}" != to-stock ]]; then nodes_reminder; fi
     return 0
 }
 
@@ -1052,10 +1256,10 @@ cmd_rollback() {
     [[ -n "${dir}" && -d "${dir}" ]] || die "No backup found (looked in ${BACKUP_ROOT}/xui-backup-*)." "${EX_REFUSED}"
     load_manifest "${dir}" || die "${dir} has no manifest.env; not a backup from this script." "${EX_REFUSED}"
     if [[ -z "${ROOT}" && "${EUID}" -ne 0 ]]; then die "Run as root." "${EX_REFUSED}"; fi
-    say "Backup: ${dir} (taken ${TAKEN_AT:-?}; stock ${PREV_VERSION:-?} -> ${NEW_VERSION:-?})"
-    say "Rollback restores the stock binary, the menu script AND the database as they were then."
+    say "Backup: ${dir} (taken ${TAKEN_AT:-?}; ${PREV_VERSION:-?} -> ${NEW_VERSION:-?})"
+    say "Rollback restores the previous binary, the menu script AND the database as they were then."
     warn "Everything written to the panel since the backup (traffic, new clients, edits) is lost."
-    say "The database schema was migrated one way: going back to an older stock version needs this DB backup, not just the old binary."
+    say "Restoring the original database also restores its authentication settings."
     confirm "Restore this backup now?" || { say "Cancelled."; return "${EX_DECLINED}"; }
     acquire_lock
     trap cleanup EXIT
@@ -1100,7 +1304,7 @@ main() {
     parse_args "$@"
     case "${CMD}" in
         detect) cmd_detect ;;
-        convert)
+        convert | to-stock)
             exit_on_signals
             cmd_convert
             ;;

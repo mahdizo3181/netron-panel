@@ -9,6 +9,54 @@ SECRET_SESSION="fixture-session-secret-not-real00"
 SECRET_BASEPATH="/fixture/"
 
 # ---------------------------------------------------------------- cases
+case_to_stock_current_database() {
+    setup 3.12.0-netron.1
+    make_release v3.12.0 ok
+    local db="${DBDIR}/x-ui.db" before
+    put_setting usageMultiplierEnable true
+    sqlite3 "${db}" "
+        CREATE TABLE admin_roles(id INTEGER, owner_role INTEGER);
+        INSERT INTO admin_roles VALUES(1,1);
+        ALTER TABLE users ADD COLUMN role_id INTEGER DEFAULT 1;
+        ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active';
+        ALTER TABLE users ADD COLUMN two_factor_enable INTEGER DEFAULT 1;
+        ALTER TABLE users ADD COLUMN two_factor_token TEXT DEFAULT 'fixture-secret';
+        INSERT INTO history_of_seeders(seeder_name) VALUES('PanelTwoFactorToOwnerUser');
+        UPDATE inbounds SET up=123456;"
+    start_stock_panel
+    before="$(db_counts)"
+    OUT="$(bash "${SCRIPT}" to-stock --yes 2>&1)" || fail "${OUT}"
+    assert_eq "$(panel_version)" "3.12.0" "stock binary installed"
+    assert_eq "$(db_counts)" "${before}" "current records preserved"
+    assert_eq "$(sqlite3 "${db}" 'SELECT up FROM inbounds LIMIT 1')" 123456 "current usage preserved"
+    assert_eq "$(sqlite3 "${db}" "SELECT value FROM settings WHERE key='twoFactorToken'")" fixture-secret "owner TOTP moved"
+    assert_eq "$(sqlite3 "${db}" "SELECT value FROM settings WHERE key='twoFactorEnable'")" true "TOTP enabled"
+    assert_eq "$(sqlite3 "${db}" "SELECT count(*) FROM settings WHERE key='usageMultiplierEnable'")" 0 "multiplier removed"
+    teardown
+}
+
+case_to_stock_refuses_multiple_admins() {
+    setup 3.12.0-netron.1
+    sqlite3 "${DBDIR}/x-ui.db" "INSERT INTO users(username) VALUES('operator')"
+    OUT="$(bash "${SCRIPT}" to-stock --yes 2>&1)" && fail "unexpected success"
+    assert_contains "${OUT}" "additional admin" "refuse role escalation"
+    assert_eq "$(panel_version)" 3.12.0-netron.1 "original binary untouched"
+    teardown
+}
+
+case_to_stock_rollback() {
+    setup 3.12.0-netron.1
+    make_release v3.12.0 crash
+    put_setting usageMultiplierEnable true
+    start_stock_panel
+    local rc=0
+    OUT="$(bash "${SCRIPT}" to-stock --yes 2>&1)" || rc=$?
+    assert_eq "${rc}" 40 "failed stock startup rolls back: ${OUT: -300}"
+    assert_eq "$(panel_version)" 3.12.0-netron.1 "Netron restored"
+    assert_eq "$(sqlite3 "${DBDIR}/x-ui.db" "SELECT value FROM settings WHERE key='usageMultiplierEnable'")" true "Netron settings restored"
+    teardown
+}
+
 
 case_fresh_server_is_left_alone() {
     setup
